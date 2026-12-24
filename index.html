@@ -14,7 +14,7 @@ $('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;c
 function cropCanvas(x,y,w,h,scale=3){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingEnabled=true;ctx.drawImage(image,x,y,w,h,0,0,c.width,c.height);return c;}
 async function recognize(canvas,worker){const r=await worker.recognize(canvas);return (r.data.text||'').replace(/[\r\n\t]/g,' ').trim();}
 $('run').onclick=async()=>{if(!image){alert('先に画像を選択してください');return}if(!window.Tesseract){alert('OCRエンジンを読み込めません。ネット接続を確認してください');return}
-const top=+$('top').value,rh=+$('rowh').value,n=+$('rows').value,left=+$('left').value,right=+$('right').value,nl=+$('nameleft').value,nr=+$('nameright').value,days=+$('month').value===2?28:31;
+const year=+$('year').value,month=+$('month').value;const top=+$('top').value,rh=+$('rowh').value,n=+$('rows').value,left=+$('left').value,right=+$('right').value,nl=+$('nameleft').value,nr=+$('nameright').value,days=new Date(year,month,0).getDate();
 if(!(rh>0&&n>0&&right>left)){alert('範囲の数値を確認してください');return}
 $('run').disabled=true;$('status').textContent='OCRエンジンを準備しています…（初回は時間がかかります）';
 let worker;try{worker=await Tesseract.createWorker('jpn+eng',1,{logger:m=>{if(m.status)$('status').textContent=m.status+' '+Math.round((m.progress||0)*100)+'%';}});rows=[];
