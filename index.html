@@ -80,7 +80,7 @@ async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
     const b=word.bbox,pad=1,x=Math.max(0,b.x0-pad),y=Math.max(0,b.y0-pad);
     const w=Math.min(image.naturalWidth-x,b.x1-b.x0+pad*2),h=Math.min(image.naturalHeight-y,b.y1-b.y0+pad*2);
     const sig=makeGlyphSignature(x,y,w,h,true);
-    if(sig){const arr=templates.get(label);if(arr.length<2)arr.push(sig);}
+    if(sig){const arr=templates.get(label);if(arr.length<1)arr.push(sig);}
   }
   const usable=[...templates.entries()].filter(([,arr])=>arr.length);
   const stats={checked:0,changed:0,templates:usable.length};
@@ -89,7 +89,7 @@ async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
   for(let ri=0;ri<targetRows.length;ri++){
     const row=targetRows[ri],band=row._band;if(!band)continue;
     for(let d=0;d<layout.days;d++){
-      if(!row.cells[d])continue;
+      if(!['早','開'].includes(row.cells[d]))continue;
       const x=layout.left+d*(layout.right-layout.left)/layout.days+2;
       const y=band.top+2,w=(layout.right-layout.left)/layout.days-4,h=band.height-4;
       if(w>=5&&h>=5)targets.push({ri,d,x,y,w,h});
@@ -99,11 +99,12 @@ async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
     const q=targets[k],sig=makeGlyphSignature(q.x,q.y,q.w,q.h,false);if(!sig)continue;
     let bestLabel='',bestScore=0,second=0;
     for(const [label,refs] of usable){
+      if(label!=='早'&&label!=='開')continue;
       let score=0;for(const ref of refs)score=Math.max(score,shiftedGlyphSimilarity(sig,ref));
       if(score>bestScore){second=bestScore;bestScore=score;bestLabel=label;}else if(score>second)second=score;
     }
     stats.checked++;
-    if(bestLabel&&bestScore>=0.56&&(bestScore-second)>=0.045&&targetRows[q.ri].cells[q.d]!==bestLabel){
+    if(bestLabel&&bestScore>=0.56&&(bestScore-second)>=0.035&&targetRows[q.ri].cells[q.d]!==bestLabel){
       targetRows[q.ri].cells[q.d]=bestLabel;stats.changed++;
     }
     if(k%40===39){$('status').textContent='勤務区分テンプレート照合中 '+(k+1)+' / '+targets.length+'…';await new Promise(resolve=>setTimeout(resolve,0));}
