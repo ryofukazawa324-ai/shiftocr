@@ -64,40 +64,57 @@ for(let k=0;k<retryTargets.length;k++){const q=retryTargets[k];$('status').textC
 const sparseRows=rows.map((r,i)=>({r,i})).filter(x=>x.r.employeeCode&&x.r.role!=='PN'&&x.r.cells.filter(Boolean).length<=18);
 await worker.setParameters({tessedit_pageseg_mode:'8',tessedit_char_whitelist:'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz早遅開中茂呂フル会議研修新応援有給方針半時L①②'});
 let rescanned=0;for(const item of sparseRows){const ri=item.i,band=rows[ri]._band;$('status').textContent='勤務が少なく見える行（PN除外）を重点再確認中：'+(rescanned+1)+' / '+sparseRows.length+'（社員コード '+rows[ri].employeeCode+'）';const y=Math.max(0,band.top+1),h=Math.min(band.height-2,image.naturalHeight-y);for(let d=0;d<days;d++){const x=left+d*(right-left)/days+1,w=(right-left)/days-2;if(w<=2||h<=2)continue;const raw=await recognize(cropCanvas(x,y,w,h,8),worker);const corrected=normalize(raw);if(corrected&&!rows[ri].cells[d])rows[ri].cells[d]=corrected;}rescanned++;}
-rows=rows.map(({_band,role,...r})=>r);render();$('results').classList.remove('hidden');$('status').textContent='一括OCR＋空欄セルの再確認＋勤務区分が少ない行の重点再OCRが完了しました。早／開のテンプレート照合 '+earlyOpenStats.checked+' 件（修正 '+earlyOpenStats.changed+' 件）、空欄再確認 '+retryTargets.length+' 件、重点再OCR '+sparseRows.length+' 行。氏名・勤務区分を確認してExcelを出力してください。';
+rows=rows.map(({_band,role,...r})=>r);render();$('results').classList.remove('hidden');$('status').textContent='一括OCR＋空欄セルの再確認＋勤務区分が少ない行の重点再OCRが完了しました。全勤務区分のテンプレート照合 '+earlyOpenStats.checked+' 件（辞書テンプレート '+earlyOpenStats.templates+' 種・修正 '+earlyOpenStats.changed+' 件）、空欄再確認 '+retryTargets.length+' 件、重点再OCR '+sparseRows.length+' 行。氏名・勤務区分を確認してExcelを出力してください。';
 }catch(err){$('status').textContent='読み取りエラー：'+err.message;}finally{if(worker)await worker.terminate();$('run').disabled=false;}};
 
 function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
-  const templates={早:[],開:[]};
+  // Build per-shift reference glyphs from high-confidence OCR words in this exact image.
+  const templates=new Map(vocab.map(v=>[v,[]]));
   for(const word of words){
     const label=String(word.text||'').normalize('NFKC').replace(/\\s/g,'');
-    if((label!=='早'&&label!=='開')||!word.bbox||(word.confidence??0)<55)continue;
+    if(!templates.has(label)||!word.bbox||(word.confidence??0)<65)continue;
     const b=word.bbox,pad=1;
     const x=Math.max(0,b.x0-pad),y=Math.max(0,b.y0-pad);
     const w=Math.min(image.naturalWidth-x,b.x1-b.x0+pad*2),h=Math.min(image.naturalHeight-y,b.y1-b.y0+pad*2);
-    const glyph=makeGlyphSignature(x,y,w,h,true);
-    if(glyph)templates[label].push(glyph);
+    const sig=makeGlyphSignature(x,y,w,h,true);
+    if(sig)templates.get(label).push(sig);
   }
-  const stats={checked:0,changed:0};
-  if(!templates['早'].length||!templates['開'].length)return stats;
+  const usable=[...templates.entries()].filter(([,arr])=>arr.length);
+  const stats={checked:0,changed:0,templates:usable.length};
+  if(!usable.length)return stats;
   for(const row of targetRows){
     const band=row._band;if(!band)continue;
     for(let d=0;d<layout.days;d++){
-      if(row.cells[d]!=='早'&&row.cells[d]!=='開')continue;
-      const x=layout.left+d*(layout.right-layout.left)/layout.days+3;
-      const y=band.top+3,w=(layout.right-layout.left)/layout.days-6,h=band.height-6;
+      const x=layout.left+d*(layout.right-layout.left)/layout.days+2;
+      const y=band.top+2,w=(layout.right-layout.left)/layout.days-4,h=band.height-4;
       if(w<5||h<5)continue;
-      const glyph=makeGlyphSignature(x,y,w,h,false);if(!glyph)continue;
-      const early=bestGlyphSimilarity(glyph,templates['早']);
-      const opening=bestGlyphSimilarity(glyph,templates['開']);
+      const sig=makeGlyphSignature(x,y,w,h,false);if(!sig)continue;
+      let bestLabel='',bestScore=0,second=0;
+      for(const [label,refs] of usable){
+        let score=0;for(const ref of refs)score=Math.max(score,shiftedGlyphSimilarity(sig,ref));
+        if(score>bestScore){second=bestScore;bestScore=score;bestLabel=label;}else if(score>second)second=score;
+      }
       stats.checked++;
-      const gap=Math.abs(early-opening);
-      if(gap<0.025)continue;
-      const winner=early>opening?'早':'開';
-      if(Math.max(early,opening)>=0.48&&row.cells[d]!==winner){row.cells[d]=winner;stats.changed++;}
+      // Require both a reasonable absolute match and a clear lead over the runner-up.
+      if(bestLabel&&bestScore>=0.56&&(bestScore-second)>=0.045){
+        if(row.cells[d]!==bestLabel){row.cells[d]=bestLabel;stats.changed++;}
+      }
     }
   }
   return stats;
+}
+function shiftedGlyphSimilarity(a,b){
+  const n=28;let best=0;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    let intersection=0,union=0;
+    for(let y=2;y<n-2;y++)for(let x=2;x<n-2;x++){
+      const av=a[y*n+x],xx=x+dx,yy=y+dy;
+      const bv=(xx>=0&&xx<n&&yy>=0&&yy<n)?b[yy*n+xx]:0;
+      if(av||bv)union++;if(av&&bv)intersection++;
+    }
+    if(union){const score=intersection/union;if(score>best)best=score;}
+  }
+  return best;
 }
 function makeGlyphSignature(x,y,w,h,wordBox){
   const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});
