@@ -14,9 +14,34 @@ const $=id=>document.getElementById(id);let image=null,rows=[],detectedBands=[];
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);image=new Image();image.onload=()=>{$('preview').src=u;$('preview').classList.remove('hidden');detectedBands=detectHorizontalBands();$('run').disabled=false;$('status').textContent='画像を読み込みました：'+image.naturalWidth+' × '+image.naturalHeight+' px。スタッフ行を自動検出：'+detectedBands.length+' 行';};image.src=u;});
 function cropCanvas(x,y,w,h,scale=3){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingEnabled=true;ctx.drawImage(image,x,y,w,h,0,0,c.width,c.height);return c;}
 async function recognize(canvas,worker){const r=await worker.recognize(canvas);return (r.data.text||'').replace(/[\r\n\t]/g,' ').trim();}
+function detectTableGeometry(days){
+  const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
+  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+  const {data,width,height}=ctx.getImageData(0,0,c.width,c.height);
+  const y0=Math.floor(height*.24),y1=Math.floor(height*.96),v=new Uint16Array(width);
+  for(let x=0;x<width;x++){let n=0;for(let y=y0;y<y1;y+=2){const k=(y*width+x)*4;if(data[k]<145&&data[k+1]<145&&data[k+2]<145)n++;}v[x]=n;}
+  const peaks=[];for(let x=Math.floor(width*.025);x<width*.995;x++){
+    if(v[x]>Math.max(18,(y1-y0)*.10)&&v[x]>=v[Math.max(0,x-1)]&&v[x]>=v[Math.min(width-1,x+1)])peaks.push(x);
+  }
+  const clusters=[];for(const x of peaks){const q=clusters[clusters.length-1];if(q&&x-q.end<=3){q.end=x;q.sum+=x;q.count++;q.max=Math.max(q.max,v[x]);}else clusters.push({start:x,end:x,sum:x,count:1,max:v[x]});}
+  const lines=clusters.map(q=>({x:Math.round(q.sum/q.count),strength:q.max})).filter(q=>q.strength>(y1-y0)*.12);
+  let best=null;
+  for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++){
+    const a=lines[i].x,b=lines[j].x,span=b-a;if(span<width*.45)continue;
+    const inside=lines.filter(q=>q.x>a+5&&q.x<b-5).length;
+    const score=inside+Math.min(10,lines[i].strength/((y1-y0)*.12))+Math.min(10,lines[j].strength/((y1-y0)*.12));
+    if(!best||score>best.score)best={a,b,score};
+  }
+  const left=best?best.a:Math.round(width*.127),right=best?best.b:width-5;
+  const nameLines=lines.filter(q=>q.x<left&&q.x>width*.025);
+  const nl=nameLines.length?nameLines[nameLines.length-1].x:Math.round(left*.53);
+  const top=Math.round(height*.22),rh=Math.max(18,Math.round((right-left)/days*.43));
+  const n=Math.max(1,Math.floor((height-top)/rh));
+  return {top,rh,n,left:left+1,right:right-1,nl:nl+1,nr:left-1};
+}
 function detectHorizontalBands(){if(!image)return [];const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(image,0,0);const {data,width,height}=x.getImageData(0,0,c.width,c.height);const left=Math.round(width*.125),right=width-5,span=right-left;const score=new Uint16Array(height);for(let y=0;y<height;y++){let dark=0;for(let xx=left;xx<right;xx+=2){const k=(y*width+xx)*4;if(data[k]<145&&data[k+1]<145&&data[k+2]<145)dark++;}score[y]=dark;}const threshold=span*.28/2,lines=[];for(let y=Math.round(height*.22);y<height-15;y++){if(score[y]>=threshold)lines.push(y);}const merged=[];for(const y of lines){if(!merged.length||y-merged[merged.length-1].end>2)merged.push({start:y,end:y});else merged[merged.length-1].end=y;}const ys=merged.map(v=>Math.round((v.start+v.end)/2));const bands=[];for(let i=1;i<ys.length;i++){const h=ys[i]-ys[i-1];if(h>=16&&h<=38)bands.push({top:ys[i-1]+1,height:h});}return bands;}
 $('run').onclick=async()=>{if(!image){alert('先に画像を選択してください');return}if(!window.Tesseract){alert('OCRエンジンを読み込めません。ネット接続を確認してください');return}
-await dictionaryReady;const year=+$('year').value,month=+$('month').value;const top=650,rh=25,n=86,left=Math.round(image.naturalWidth*0.0645),right=image.naturalWidth-5,nl=Math.round(image.naturalWidth*0.034),nr=Math.round(image.naturalWidth*0.063),days=new Date(year,month,0).getDate();
+await dictionaryReady;const year=+$('year').value,month=+$('month').value;const days=new Date(year,month,0).getDate();const layout=detectTableGeometry(days);const {top,rh,n,left,right,nl,nr}=layout;
 if(!(rh>0&&n>0&&right>left&&nr>nl)){alert('範囲の数値を確認してください');return}
 $('run').disabled=true;$('status').textContent='OCRエンジンを準備しています…（初回は時間がかかります）';
 let worker;try{
