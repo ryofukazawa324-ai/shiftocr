@@ -57,7 +57,7 @@ const buckets=scanBands.map(()=>Array.from({length:days},()=>[]));
 const nameBuckets=scanBands.map(()=>[]),roleBuckets=scanBands.map(()=>[]);
 for(const word of words){const text=(word.text||'').trim();if(!text)continue;const b=word.bbox;if(!b)continue;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri<0)continue;if(cx>=nl&&cx<nr){nameBuckets[ri].push({x:cx,text});continue;}if(cx>=Math.round(image.naturalWidth*.018)&&cx<nl){roleBuckets[ri].push(text);continue;}if(cx>=left&&cx<right){const di=Math.floor((cx-left)/(right-left)*days);if(di>=0&&di<days)buckets[ri][di].push(text);}}
 rows=scanBands.map((band,i)=>{const rawName=nameBuckets[i].sort((a,b)=>a.x-b.x).map(v=>v.text).join('');const role=roleBuckets[i].join('').normalize('NFKC').replace(/[^A-Za-z]/g,'').toUpperCase();return {name:cleanStaffName(rawName),role,employeeCode:band.employeeCode||'',cells:buckets[i].map(parts=>normalize(parts.join(''))),_band:band};}).filter(r=>r.employeeCode||isPlausibleStaffName(r.name));
-const earlyOpenStats=applyEarlyOpenTemplateCorrection(rows,words,{left,right,days});
+const earlyOpenStats=await applyEarlyOpenTemplateCorrection(rows,words,{left,right,days});
 await worker.setParameters({tessedit_pageseg_mode:'8',preserve_interword_spaces:'0'});
 let retryTargets=[];for(let ri=0;ri<rows.length;ri++){const band=rows[ri]._band;for(let d=0;d<days;d++){if(rows[ri].cells[d])continue;const x=left+d*(right-left)/days+2,y=band.top+2,w=(right-left)/days-4,h=band.height-4;if(w>3&&h>3&&hasCellInk(x,y,w,h))retryTargets.push({ri,d,x,y,w,h});}}
 for(let k=0;k<retryTargets.length;k++){const q=retryTargets[k];$('status').textContent='空欄セルを再確認中 '+(k+1)+' / '+retryTargets.length+'…';const raw=await recognize(cropCanvas(q.x,q.y,q.w,q.h,7),worker);const corrected=normalize(raw);if(corrected)rows[q.ri].cells[q.d]=corrected;}
@@ -67,47 +67,49 @@ let rescanned=0;for(const item of sparseRows){const ri=item.i,band=rows[ri]._ban
 rows=rows.map(({_band,role,...r})=>r);render();$('results').classList.remove('hidden');$('status').textContent='一括OCR＋空欄セルの再確認＋勤務区分が少ない行の重点再OCRが完了しました。全勤務区分のテンプレート照合 '+earlyOpenStats.checked+' 件（辞書テンプレート '+earlyOpenStats.templates+' 種・修正 '+earlyOpenStats.changed+' 件）、空欄再確認 '+retryTargets.length+' 件、重点再OCR '+sparseRows.length+' 行。氏名・勤務区分を確認してExcelを出力してください。';
 }catch(err){$('status').textContent='読み取りエラー：'+err.message;}finally{if(worker)await worker.terminate();$('run').disabled=false;}};
 
-function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
-  // Build per-shift reference glyphs from high-confidence OCR words in this exact image.
+async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
   const templates=new Map(vocab.map(v=>[v,[]]));
   for(const word of words){
     const label=String(word.text||'').normalize('NFKC').replace(/\\s/g,'');
     if(!templates.has(label)||!word.bbox||(word.confidence??0)<65)continue;
-    const b=word.bbox,pad=1;
-    const x=Math.max(0,b.x0-pad),y=Math.max(0,b.y0-pad);
+    const b=word.bbox,pad=1,x=Math.max(0,b.x0-pad),y=Math.max(0,b.y0-pad);
     const w=Math.min(image.naturalWidth-x,b.x1-b.x0+pad*2),h=Math.min(image.naturalHeight-y,b.y1-b.y0+pad*2);
     const sig=makeGlyphSignature(x,y,w,h,true);
-    if(sig)templates.get(label).push(sig);
+    if(sig){const arr=templates.get(label);if(arr.length<2)arr.push(sig);}
   }
   const usable=[...templates.entries()].filter(([,arr])=>arr.length);
   const stats={checked:0,changed:0,templates:usable.length};
   if(!usable.length)return stats;
-  for(const row of targetRows){
-    const band=row._band;if(!band)continue;
+  const targets=[];
+  for(let ri=0;ri<targetRows.length;ri++){
+    const row=targetRows[ri],band=row._band;if(!band)continue;
     for(let d=0;d<layout.days;d++){
+      if(!row.cells[d])continue;
       const x=layout.left+d*(layout.right-layout.left)/layout.days+2;
       const y=band.top+2,w=(layout.right-layout.left)/layout.days-4,h=band.height-4;
-      if(w<5||h<5)continue;
-      const sig=makeGlyphSignature(x,y,w,h,false);if(!sig)continue;
-      let bestLabel='',bestScore=0,second=0;
-      for(const [label,refs] of usable){
-        let score=0;for(const ref of refs)score=Math.max(score,shiftedGlyphSimilarity(sig,ref));
-        if(score>bestScore){second=bestScore;bestScore=score;bestLabel=label;}else if(score>second)second=score;
-      }
-      stats.checked++;
-      // Require both a reasonable absolute match and a clear lead over the runner-up.
-      if(bestLabel&&bestScore>=0.56&&(bestScore-second)>=0.045){
-        if(row.cells[d]!==bestLabel){row.cells[d]=bestLabel;stats.changed++;}
-      }
+      if(w>=5&&h>=5)targets.push({ri,d,x,y,w,h});
     }
+  }
+  for(let k=0;k<targets.length;k++){
+    const q=targets[k],sig=makeGlyphSignature(q.x,q.y,q.w,q.h,false);if(!sig)continue;
+    let bestLabel='',bestScore=0,second=0;
+    for(const [label,refs] of usable){
+      let score=0;for(const ref of refs)score=Math.max(score,shiftedGlyphSimilarity(sig,ref));
+      if(score>bestScore){second=bestScore;bestScore=score;bestLabel=label;}else if(score>second)second=score;
+    }
+    stats.checked++;
+    if(bestLabel&&bestScore>=0.56&&(bestScore-second)>=0.045&&targetRows[q.ri].cells[q.d]!==bestLabel){
+      targetRows[q.ri].cells[q.d]=bestLabel;stats.changed++;
+    }
+    if(k%40===39){$('status').textContent='勤務区分テンプレート照合中 '+(k+1)+' / '+targets.length+'…';await new Promise(resolve=>setTimeout(resolve,0));}
   }
   return stats;
 }
 function shiftedGlyphSimilarity(a,b){
-  const n=28;let best=0;
-  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+  const n=16;let best=0;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
     let intersection=0,union=0;
-    for(let y=2;y<n-2;y++)for(let x=2;x<n-2;x++){
+    for(let y=2;y<14;y++)for(let x=2;x<14;x++){
       const av=a[y*n+x],xx=x+dx,yy=y+dy;
       const bv=(xx>=0&&xx<n&&yy>=0&&yy<n)?b[yy*n+xx]:0;
       if(av||bv)union++;if(av&&bv)intersection++;
@@ -134,7 +136,7 @@ function makeGlyphSignature(x,y,w,h,wordBox){
     minX+=padX;maxX-=padX;minY+=padY;maxY-=padY;
     if(maxX<minX||maxY<minY)return null;
   }
-  const gw=maxX-minX+1,gh=maxY-minY+1,side=28,scale=Math.min(22/gw,22/gh);
+  const gw=maxX-minX+1,gh=maxY-minY+1,side=16,scale=Math.min(12/gw,12/gh);
   const out=document.createElement('canvas');out.width=side;out.height=side;
   const ox=out.getContext('2d',{willReadFrequently:true});ox.fillStyle='#fff';ox.fillRect(0,0,side,side);
   const temp=document.createElement('canvas');temp.width=gw;temp.height=gh;
