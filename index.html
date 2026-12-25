@@ -48,9 +48,9 @@ let worker;try{
 worker=await Tesseract.createWorker('jpn+eng',1,{logger:m=>{if(m.status)$('status').textContent='画像全体を解析中：'+m.status+' '+Math.round((m.progress||0)*100)+'%';}});
 await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
 const fallbackBands=detectedBands.length?detectedBands:Array.from({length:n},(_,i)=>({top:top+i*rh,height:rh}));
-const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;canvas.getContext('2d').drawImage(image,0,0);
-$('status').textContent='画像全体を一括で文字認識しています。マスごとの認識を繰り返さないため、従来より処理回数を減らしています…';
-const result=await worker.recognize(canvas);const words=result.data.words||[];
+const ocrTop=Math.round(image.naturalHeight*.237),ocrBottom=Math.round(image.naturalHeight*.95);const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=ocrBottom-ocrTop;canvas.getContext('2d').drawImage(image,0,ocrTop,image.naturalWidth,ocrBottom-ocrTop,0,0,canvas.width,canvas.height);
+$('status').textContent='勤務表の範囲だけを一括解析しています…';
+const result=await worker.recognize(canvas);const words=result.data.words||[];for(const word of words){if(word.bbox){word.bbox.y0+=ocrTop;word.bbox.y1+=ocrTop;}}
 const codeAnchors=detectEmployeeCodeAnchors(words,image.naturalHeight);
 const scanBands=codeAnchors.length>=12?codeAnchors.map(a=>({top:a.cy-12,height:24,employeeCode:a.code})):fallbackBands;
 const buckets=scanBands.map(()=>Array.from({length:days},()=>[]));
