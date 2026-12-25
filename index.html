@@ -90,6 +90,7 @@ async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
   for(let ri=0;ri<targetRows.length;ri++){
     const band=targetRows[ri]._band;if(!band)continue;
     for(let d=0;d<layout.days;d++){
+      if(!targetRows[ri]._needsTemplate?.[d])continue;
       const x=layout.left+d*(layout.right-layout.left)/layout.days+2;
       const y=band.top+2,w=(layout.right-layout.left)/layout.days-4,h=band.height-4;
       if(w>=5&&h>=5)targets.push({ri,d,x,y,w,h});
