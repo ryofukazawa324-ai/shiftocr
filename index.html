@@ -32,14 +32,31 @@ const buckets=scanBands.map(()=>Array.from({length:days},()=>[]));
 const nameBuckets=scanBands.map(()=>[]),roleBuckets=scanBands.map(()=>[]);
 for(const word of words){const text=(word.text||'').trim();if(!text)continue;const b=word.bbox;if(!b)continue;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri<0)continue;if(cx>=nl&&cx<nr){nameBuckets[ri].push({x:cx,text});continue;}if(cx>=75&&cx<nl){roleBuckets[ri].push(text);continue;}if(cx>=left&&cx<right){const di=Math.floor((cx-left)/(right-left)*days);if(di>=0&&di<days)buckets[ri][di].push(text);}}
 rows=scanBands.map((band,i)=>{const rawName=nameBuckets[i].sort((a,b)=>a.x-b.x).map(v=>v.text).join('');const role=roleBuckets[i].join('').normalize('NFKC').replace(/[^A-Za-z]/g,'').toUpperCase();return {name:cleanStaffName(rawName),role,employeeCode:band.employeeCode||'',cells:buckets[i].map(parts=>normalize(parts.join(''))),_band:band};}).filter(r=>r.employeeCode||isPlausibleStaffName(r.name));
-applyEarlyOpenTemplateCorrection(rows,words,{left,right,days});
+await worker.setParameters({tessedit_pageseg_mode:'10',preserve_interword_spaces:'0',tessedit_char_whitelist:'早開'});
+let earlyOpenTargets=[];
+for(let ri=0;ri<rows.length;ri++){
+  const band=rows[ri]._band;
+  for(let d=0;d<days;d++){
+    if(rows[ri].cells[d]!=='早'&&rows[ri].cells[d]!=='開')continue;
+    const x=left+d*(right-left)/days+1,y=band.top+1,w=(right-left)/days-2,h=band.height-2;
+    if(w>3&&h>3&&hasCellInk(x,y,w,h))earlyOpenTargets.push({ri,d,x,y,w,h});
+  }
+}
+for(let k=0;k<earlyOpenTargets.length;k++){
+  const q=earlyOpenTargets[k];
+  $('status').textContent='「早／開」をマス単位で再判定中 '+(k+1)+' / '+earlyOpenTargets.length+'…';
+  const raw=await recognize(cropCanvas(q.x,q.y,q.w,q.h,10),worker);
+  const normalized=raw.normalize('NFKC').replace(/\\s/g,'');
+  const match=normalized.match(/[早開]/);
+  if(match)rows[q.ri].cells[q.d]=match[0];
+}
 await worker.setParameters({tessedit_pageseg_mode:'8',preserve_interword_spaces:'0'});
 let retryTargets=[];for(let ri=0;ri<rows.length;ri++){const band=rows[ri]._band;for(let d=0;d<days;d++){if(rows[ri].cells[d])continue;const x=left+d*(right-left)/days+2,y=band.top+2,w=(right-left)/days-4,h=band.height-4;if(w>3&&h>3&&hasCellInk(x,y,w,h))retryTargets.push({ri,d,x,y,w,h});}}
 for(let k=0;k<retryTargets.length;k++){const q=retryTargets[k];$('status').textContent='空欄セルを再確認中 '+(k+1)+' / '+retryTargets.length+'…';const raw=await recognize(cropCanvas(q.x,q.y,q.w,q.h,7),worker);const corrected=normalize(raw);if(corrected)rows[q.ri].cells[q.d]=corrected;}
 const sparseRows=rows.map((r,i)=>({r,i})).filter(x=>x.r.employeeCode&&x.r.role!=='PN'&&x.r.cells.filter(Boolean).length<=18);
 await worker.setParameters({tessedit_pageseg_mode:'8',tessedit_char_whitelist:'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz早遅開中茂呂フル会議研修新応援有給方針半時L①②'});
 let rescanned=0;for(const item of sparseRows){const ri=item.i,band=rows[ri]._band;$('status').textContent='勤務が少なく見える行（PN除外）を重点再確認中：'+(rescanned+1)+' / '+sparseRows.length+'（社員コード '+rows[ri].employeeCode+'）';const y=Math.max(0,band.top+1),h=Math.min(band.height-2,image.naturalHeight-y);for(let d=0;d<days;d++){const x=left+d*(right-left)/days+1,w=(right-left)/days-2;if(w<=2||h<=2)continue;const raw=await recognize(cropCanvas(x,y,w,h,8),worker);const corrected=normalize(raw);if(corrected&&!rows[ri].cells[d])rows[ri].cells[d]=corrected;}rescanned++;}
-rows=rows.map(({_band,role,...r})=>r);render();$('results').classList.remove('hidden');$('status').textContent='一括OCR＋空欄セルの再確認＋勤務区分が少ない行の重点再OCRが完了しました。空欄再確認 '+retryTargets.length+' 件、重点再OCR '+sparseRows.length+' 行。氏名・勤務区分を確認してExcelを出力してください。';
+rows=rows.map(({_band,role,...r})=>r);render();$('results').classList.remove('hidden');$('status').textContent='一括OCR＋空欄セルの再確認＋勤務区分が少ない行の重点再OCRが完了しました。早／開のセル別再判定 '+earlyOpenTargets.length+' 件、空欄再確認 '+retryTargets.length+' 件、重点再OCR '+sparseRows.length+' 行。氏名・勤務区分を確認してExcelを出力してください。';
 }catch(err){$('status').textContent='読み取りエラー：'+err.message;}finally{if(worker)await worker.terminate();$('run').disabled=false;}};
 
 function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
