@@ -10,7 +10,7 @@
 <script>
 const now = new Date(); document.getElementById('year').value = now.getFullYear(); document.getElementById('month').value = now.getMonth() + 1;
 
-const $=id=>document.getElementById(id);let image=null,rows=[],detectedBands=[];let vocab=[];let sharedWorker=null;let workerPromise=null;const dictionaryReady=fetch('./shift_patterns.json').then(r=>{if(!r.ok)throw new Error('勤務区分辞書を読み込めません');return r.json();}).then(v=>{vocab=v.map(String);$('status').textContent='勤務区分辞書 '+vocab.length+' 件を読み込みました。画像を選択してください。';}).catch(e=>{$('status').textContent=e.message+'。ページを再読み込みしてください。';});
+const $=id=>document.getElementById(id);let image=null,rows=[],detectedBands=[];let vocab=[];const dictionaryReady=fetch('./shift_patterns.json').then(r=>{if(!r.ok)throw new Error('勤務区分辞書を読み込めません');return r.json();}).then(v=>{vocab=v.map(String);$('status').textContent='勤務区分辞書 '+vocab.length+' 件を読み込みました。画像を選択してください。';}).catch(e=>{$('status').textContent=e.message+'。ページを再読み込みしてください。';});
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);image=new Image();image.onload=()=>{$('preview').src=u;$('preview').classList.remove('hidden');detectedBands=detectHorizontalBands();$('run').disabled=false;$('status').textContent='画像を読み込みました：'+image.naturalWidth+' × '+image.naturalHeight+' px。スタッフ行を自動検出：'+detectedBands.length+' 行';};image.src=u;});
 function cropCanvas(x,y,w,h,scale=3){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingEnabled=true;ctx.drawImage(image,x,y,w,h,0,0,c.width,c.height);return c;}
 async function recognize(canvas,worker){const r=await worker.recognize(canvas);return (r.data.text||'').replace(/[\r\n\t]/g,' ').trim();}
@@ -45,32 +45,22 @@ await dictionaryReady;const year=+$('year').value,month=+$('month').value;const 
 if(!(rh>0&&n>0&&right>left&&nr>nl)){alert('範囲の数値を確認してください');return}
 $('run').disabled=true;$('status').textContent='OCRエンジンを準備しています…（初回は時間がかかります）';
 let worker;try{
-if(sharedWorker){worker=sharedWorker;$('status').textContent='準備済みOCRエンジンを使用しています…';}else{if(!workerPromise)workerPromise=Tesseract.createWorker('jpn+eng',1,{logger:m=>{if(m.status)$('status').textContent='初回OCRエンジン準備中：'+m.status+' '+Math.round((m.progress||0)*100)+'%';}});worker=await workerPromise;sharedWorker=worker;workerPromise=null;}
+worker=await Tesseract.createWorker('jpn+eng',1,{logger:m=>{if(m.status)$('status').textContent='画像全体を解析中：'+m.status+' '+Math.round((m.progress||0)*100)+'%';}});
 await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
 const fallbackBands=detectedBands.length?detectedBands:Array.from({length:n},(_,i)=>({top:top+i*rh,height:rh}));
 const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;canvas.getContext('2d').drawImage(image,0,0);
 $('status').textContent='画像全体を一括で文字認識しています。マスごとの認識を繰り返さないため、従来より処理回数を減らしています…';
-const words=[];const partHeight=Math.ceil(canvas.height/3);
-for(let part=0;part<3;part++){
-  const sy=part*partHeight,sh=Math.min(partHeight,canvas.height-sy);if(sh<=0)continue;
-  const slice=document.createElement('canvas');slice.width=canvas.width;slice.height=sh;
-  slice.getContext('2d').drawImage(canvas,0,sy,canvas.width,sh,0,0,canvas.width,sh);
-  $('status').textContent='画像を3分割してOCR中… '+(part+1)+' / 3';
-  const result=await worker.recognize(slice);
-  for(const w of (result.data.words||[])){
-    words.push({...w,bbox:w.bbox?{x0:w.bbox.x0,y0:w.bbox.y0+sy,x1:w.bbox.x1,y1:w.bbox.y1+sy}:w.bbox});
-  }
-}
+const result=await worker.recognize(canvas);const words=result.data.words||[];
 const codeAnchors=detectEmployeeCodeAnchors(words,image.naturalHeight);
 const scanBands=codeAnchors.length>=12?codeAnchors.map(a=>({top:a.cy-12,height:24,employeeCode:a.code})):fallbackBands;
 const buckets=scanBands.map(()=>Array.from({length:days},()=>[]));
 const nameBuckets=scanBands.map(()=>[]),roleBuckets=scanBands.map(()=>[]);
 for(const word of words){const text=(word.text||'').trim();if(!text)continue;const b=word.bbox;if(!b)continue;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri<0)continue;if(cx>=nl&&cx<nr){nameBuckets[ri].push({x:cx,text});continue;}if(cx>=Math.round(image.naturalWidth*.018)&&cx<nl){roleBuckets[ri].push(text);continue;}if(cx>=left&&cx<right){const di=Math.floor((cx-left)/(right-left)*days);if(di>=0&&di<days)buckets[ri][di].push(text);}}
 rows=scanBands.map((band,i)=>{const rawName=nameBuckets[i].sort((a,b)=>a.x-b.x).map(v=>v.text).join('');const role=roleBuckets[i].join('').normalize('NFKC').replace(/[^A-Za-z]/g,'').toUpperCase();return {name:cleanStaffName(rawName),role,employeeCode:band.employeeCode||'',cells:buckets[i].map(parts=>normalize(parts.join(''))),_band:band};}).filter(r=>r.employeeCode||isPlausibleStaffName(r.name));
-$('status').textContent='OCR完了。勤務区分の画像テンプレートを照合中…';\nconst earlyOpenStats=await applyEarlyOpenTemplateCorrection(rows,words,{left,right,days});
+const earlyOpenStats=await applyEarlyOpenTemplateCorrection(rows,words,{left,right,days});
 $('status').textContent='勤務区分の画像テンプレート照合が完了しました。Excelデータを作成しています…';
 rows=rows.map(({_band,role,...r})=>r);render();$('results').classList.remove('hidden');$('status').textContent='一括OCR＋画像テンプレート照合が完了しました。全勤務区分のテンプレート照合 '+earlyOpenStats.checked+' 件（辞書テンプレート '+earlyOpenStats.templates+' 種・修正 '+earlyOpenStats.changed+' 件）。氏名・勤務区分を確認してExcelを出力してください。';
-}catch(err){$('status').textContent='読み取りエラー：'+err.message;}finally{$('run').disabled=false;}};
+}catch(err){$('status').textContent='読み取りエラー：'+err.message;}finally{if(worker)await worker.terminate();$('run').disabled=false;}};
 
 async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
   const templates=new Map(vocab.map(v=>[v,[]]));
@@ -80,7 +70,7 @@ async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
     const b=word.bbox,pad=1,x=Math.max(0,b.x0-pad),y=Math.max(0,b.y0-pad);
     const w=Math.min(image.naturalWidth-x,b.x1-b.x0+pad*2),h=Math.min(image.naturalHeight-y,b.y1-b.y0+pad*2);
     const sig=makeGlyphSignature(x,y,w,h,true);
-    if(sig){const arr=templates.get(label);if(arr.length<1)arr.push(sig);}
+    if(sig){const arr=templates.get(label);if(arr.length<2)arr.push(sig);}
   }
   const usable=[...templates.entries()].filter(([,arr])=>arr.length);
   const stats={checked:0,changed:0,templates:usable.length};
@@ -89,7 +79,7 @@ async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
   for(let ri=0;ri<targetRows.length;ri++){
     const row=targetRows[ri],band=row._band;if(!band)continue;
     for(let d=0;d<layout.days;d++){
-      if(!['早','開'].includes(row.cells[d]))continue;
+      if(!row.cells[d])continue;
       const x=layout.left+d*(layout.right-layout.left)/layout.days+2;
       const y=band.top+2,w=(layout.right-layout.left)/layout.days-4,h=band.height-4;
       if(w>=5&&h>=5)targets.push({ri,d,x,y,w,h});
@@ -99,12 +89,11 @@ async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
     const q=targets[k],sig=makeGlyphSignature(q.x,q.y,q.w,q.h,false);if(!sig)continue;
     let bestLabel='',bestScore=0,second=0;
     for(const [label,refs] of usable){
-      if(label!=='早'&&label!=='開')continue;
       let score=0;for(const ref of refs)score=Math.max(score,shiftedGlyphSimilarity(sig,ref));
       if(score>bestScore){second=bestScore;bestScore=score;bestLabel=label;}else if(score>second)second=score;
     }
     stats.checked++;
-    if(bestLabel&&bestScore>=0.56&&(bestScore-second)>=0.035&&targetRows[q.ri].cells[q.d]!==bestLabel){
+    if(bestLabel&&bestScore>=0.56&&(bestScore-second)>=0.045&&targetRows[q.ri].cells[q.d]!==bestLabel){
       targetRows[q.ri].cells[q.d]=bestLabel;stats.changed++;
     }
     if(k%40===39){$('status').textContent='勤務区分テンプレート照合中 '+(k+1)+' / '+targets.length+'…';await new Promise(resolve=>setTimeout(resolve,0));}
