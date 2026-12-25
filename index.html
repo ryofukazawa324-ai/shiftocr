@@ -73,13 +73,13 @@ async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
   const templates=new Map(vocab.map(v=>[v,[]]));
   for(const word of words){
     const label=String(word.text||'').normalize('NFKC').replace(/\\s/g,'');
-    if(!templates.has(label)||!word.bbox||(word.confidence??0)<65)continue;
+    if(!templates.has(label)||!word.bbox||(word.confidence??0)<82)continue;
     const q=word.bbox;
     const sig=signatureFromPixels(pixels,Math.max(0,q.x0-1),Math.max(0,q.y0-1),
       Math.min(source.width-q.x0+1,q.x1-q.x0+2),Math.min(source.height-q.y0+1,q.y1-q.y0+2),true);
-    if(sig){const arr=templates.get(label);if(arr.length<2)arr.push(sig);}
+    if(sig){const arr=templates.get(label);if(arr.length<4)arr.push(sig);}
   }
-  const usable=[...templates.entries()].filter(([,refs])=>refs.length);
+  const usable=[...templates.entries()].filter(([,refs])=>refs.length>=3);
   const stats={checked:0,changed:0,templates:usable.length};
   if(!usable.length)return stats;
   const targets=[];
@@ -103,7 +103,7 @@ async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
         else if(score>second)second=score;
       }
       stats.checked++;
-      if(bestLabel&&bestScore>=0.56&&(bestScore-second)>=0.045&&targetRows[q.ri].cells[q.d]!==bestLabel){
+      if(bestLabel&&bestScore>=0.62&&(bestScore-second)>=0.06&&targetRows[q.ri].cells[q.d]!==bestLabel){
         targetRows[q.ri].cells[q.d]=bestLabel;stats.changed++;
       }
     }
