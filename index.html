@@ -121,14 +121,13 @@ function signatureFromPixels(imageData,x,y,w,h,wordBox){
   x=Math.max(0,Math.floor(x));y=Math.max(0,Math.floor(y));
   w=Math.min(W-x,Math.ceil(w));h=Math.min(H-y,Math.ceil(h));
   if(w<1||h<1)return null;
-  let minX=w,minY=h,maxX=-1,maxY=-1;
+  let minX=w,minY=h,maxX=-1,maxY=-1,darkCount=0;
   for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
     const k=((y+yy)*W+x+xx)*4;
-    if((data[k]+data[k+1]+data[k+2])/3<150){
-      if(xx<minX)minX=xx;if(yy<minY)minY=yy;if(xx>maxX)maxX=xx;if(yy>maxY)maxY=yy;
-    }
+    if((data[k]+data[k+1]+data[k+2])/3<150){darkCount++;if(xx<minX)minX=xx;if(yy<minY)minY=yy;if(xx>maxX)maxX=xx;if(yy>maxY)maxY=yy;}
   }
-  if(maxX<minX||maxY<minY)return null;
+  // Reject empty cells and residual grid-line noise before comparing glyphs.
+  if(darkCount<9||maxX<minX||maxY<minY)return null;
   if(!wordBox){
     const px=Math.max(1,Math.round(w*.07)),py=Math.max(1,Math.round(h*.10));
     minX+=px;maxX-=px;minY+=py;maxY-=py;
