@@ -90,8 +90,7 @@ function loadQueuedOcrImage(index){
 }
 $ocr('ocrFile').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);if(!files.length){image=null;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='画像を選択してください。';return;}ocrFileQueue=files;ocrQueueIndex=0;ocrQueueRunning=false;$ocr('ocrAppend').checked=true;$ocr('ocrRun').disabled=true;loadQueuedOcrImage(0);});
 function cropCanvas(x,y,w,h,scale=3){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingEnabled=true;ctx.drawImage(image,x,y,w,h,0,0,c.width,c.height);return c;}
-async function recognize(canvas,worker){const r=await worker.recognize(canvas);return (r.data.text||'').replace(/[\r
-\t]/g,' ').trim();}
+async function recognize(canvas,worker){const r=await worker.recognize(canvas);return (r.data.text||'').replace(/[\\r\\n\\t]/g,' ').trim();}
 function detectTableGeometry(days){
   const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
