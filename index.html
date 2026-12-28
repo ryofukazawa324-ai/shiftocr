@@ -140,8 +140,8 @@ $ocr('ocrStatus').textContent='OCRエンジンを準備しています…（初�
 worker=await Tesseract.createWorker('jpn+eng',1,{logger:m=>{if(m.status)$ocr('ocrStatus').textContent='画像全体を解析中：'+m.status+' '+Math.round((m.progress||0)*100)+'%';}});
 await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
 const fallbackBands=detectedBands.length?detectedBands:Array.from({length:n},(_,i)=>({top:top+i*rh,height:rh}));
-const ocrTop=Math.round(image.naturalHeight*.12),ocrBottom=Math.round(image.naturalHeight*.98),ocrScale=2.5;const canvas=document.createElement('canvas');canvas.width=Math.round(image.naturalWidth*ocrScale);canvas.height=Math.round((ocrBottom-ocrTop)*ocrScale);const octx=canvas.getContext('2d');octx.fillStyle='#fff';octx.fillRect(0,0,canvas.width,canvas.height);octx.imageSmoothingEnabled=true;octx.imageSmoothingQuality='high';octx.drawImage(image,0,ocrTop,image.naturalWidth,ocrBottom-ocrTop,0,0,canvas.width,canvas.height);
-$ocr('ocrStatus').textContent='勤務表を2.5倍に拡大して解析しています…';
+const ocrTop=0,ocrBottom=image.naturalHeight,ocrScale=2.5;const canvas=document.createElement('canvas');canvas.width=Math.round(image.naturalWidth*ocrScale);canvas.height=Math.round((ocrBottom-ocrTop)*ocrScale);const octx=canvas.getContext('2d');octx.fillStyle='#fff';octx.fillRect(0,0,canvas.width,canvas.height);octx.imageSmoothingEnabled=true;octx.imageSmoothingQuality='high';octx.drawImage(image,0,ocrTop,image.naturalWidth,ocrBottom-ocrTop,0,0,canvas.width,canvas.height);
+$ocr('ocrStatus').textContent='画像全体を2.5倍に拡大して解析しています…';
 const result=await worker.recognize(canvas);const words=result.data.words||[];for(const word of words){if(word.bbox){word.bbox.x0/=ocrScale;word.bbox.x1/=ocrScale;word.bbox.y0=word.bbox.y0/ocrScale+ocrTop;word.bbox.y1=word.bbox.y1/ocrScale+ocrTop;}}
 const codeAnchors=detectEmployeeCodeAnchors(words,image.naturalHeight);
 const scanBands=codeAnchors.length>=12?codeAnchors.map(a=>({top:a.cy-12,height:24,employeeCode:a.code})):fallbackBands;
