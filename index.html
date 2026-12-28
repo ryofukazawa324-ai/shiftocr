@@ -61,7 +61,7 @@ const now=new Date(),last=db.lastPeriod||{};$('year').value=last.year||now.getFu
 const ocrNow=new Date(); const ocrLast=JSON.parse(localStorage.getItem('shiftocr-ocr-last-period')||'null')||{}; document.getElementById('ocrYear').value=ocrLast.year||ocrNow.getFullYear(); document.getElementById('ocrMonth').value=ocrLast.month||ocrNow.getMonth()+1;
 
 const $ocr=id=>document.getElementById(id);let image=null,rows=[],detectedBands=[]; const OCR_STORE='shiftocr-ocr-results-v1'; function ocrKey(){return $ocr('ocrYear').value+'-'+String($ocr('ocrMonth').value).padStart(2,'0')} function saveOcrRows(){localStorage.setItem(OCR_STORE,JSON.stringify({...JSON.parse(localStorage.getItem(OCR_STORE)||'{}'),[ocrKey()]:rows}));localStorage.setItem('shiftocr-ocr-last-period',JSON.stringify({year:Number($ocr('ocrYear').value),month:Number($ocr('ocrMonth').value)}));} function loadOcrRows(){const all=JSON.parse(localStorage.getItem(OCR_STORE)||'{}');rows=all[ocrKey()]||[];if(rows.length){render();$ocr('ocrResults').classList.remove('hidden');$ocr('ocrStatus').textContent='保存済みOCRデータを表示中：'+rows.length+'行';}else{$ocr('ocrResults').classList.add('hidden');$ocr('ocrStatus').textContent='この年月のOCRデータはありません。画像を選択してください。';}}let vocab=[];const dictionaryReady=fetch('./shift_patterns.json').then(r=>{if(!r.ok)throw new Error('勤務区分辞書を読み込めません');return r.json();}).then(v=>{vocab=v.map(String);$ocr('ocrStatus').textContent='勤務区分辞書 '+vocab.length+' 件を読み込みました。画像を選択してください。';}).catch(e=>{$ocr('ocrStatus').textContent=e.message+'。ページを再読み込みしてください。';});
-$ocr('ocrFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);image=new Image();image.onload=()=>{$ocr('ocrPreview').src=u;$ocr('ocrPreview').classList.remove('hidden');detectedBands=detectHorizontalBands();$ocr('ocrRun').disabled=false;$ocr('ocrStatus').textContent='画像を読み込みました：'+image.naturalWidth+' × '+image.naturalHeight+' px。スタッフ行を自動検出：'+detectedBands.length+' 行';};image.src=u;});
+$ocr('ocrFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);image=new Image();image.onload=()=>{$ocr('ocrPreview').src=u;$ocr('ocrPreview').classList.remove('hidden');detectedBands=detectHorizontalBands(detectTableGeometry(+$ocr('ocrMonth').value?new Date(+$ocr('ocrYear').value,+$ocr('ocrMonth').value,0).getDate():31));$ocr('ocrRun').disabled=false;$ocr('ocrStatus').textContent='画像を読み込みました：'+image.naturalWidth+' × '+image.naturalHeight+' px。スタッフ行を自動検出：'+detectedBands.length+' 行';};image.src=u;});
 function cropCanvas(x,y,w,h,scale=3){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingEnabled=true;ctx.drawImage(image,x,y,w,h,0,0,c.width,c.height);return c;}
 async function recognize(canvas,worker){const r=await worker.recognize(canvas);return (r.data.text||'').replace(/[\r
 \t]/g,' ').trim();}
@@ -69,30 +69,45 @@ function detectTableGeometry(days){
   const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
   const {data,width,height}=ctx.getImageData(0,0,c.width,c.height);
-  const y0=Math.floor(height*.24),y1=Math.floor(height*.96),v=new Uint16Array(width);
-  for(let x=0;x<width;x++){let n=0;for(let y=y0;y<y1;y+=2){const k=(y*width+x)*4;if(data[k]<145&&data[k+1]<145&&data[k+2]<145)n++;}v[x]=n;}
-  const peaks=[];for(let x=Math.floor(width*.025);x<width*.995;x++){
-    if(v[x]>Math.max(18,(y1-y0)*.10)&&v[x]>=v[Math.max(0,x-1)]&&v[x]>=v[Math.min(width-1,x+1)])peaks.push(x);
-  }
-  const clusters=[];for(const x of peaks){const q=clusters[clusters.length-1];if(q&&x-q.end<=3){q.end=x;q.sum+=x;q.count++;q.max=Math.max(q.max,v[x]);}else clusters.push({start:x,end:x,sum:x,count:1,max:v[x]});}
-  const lines=clusters.map(q=>({x:Math.round(q.sum/q.count),strength:q.max})).filter(q=>q.strength>(y1-y0)*.12);
+  // Find long vertical rules. A shift block normally contains one dense run
+  // of approximately one vertical line per day, regardless of crop position.
+  const xScore=new Uint16Array(width),scanTop=Math.floor(height*.04),scanBottom=Math.floor(height*.98);
+  for(let x=0;x<width;x++){let n=0;for(let y=scanTop;y<scanBottom;y+=2){const k=(y*width+x)*4;if(data[k]<150&&data[k+1]<150&&data[k+2]<150)n++;}xScore[x]=n;}
+  const peaks=[];for(let x=1;x<width-1;x++)if(xScore[x]>Math.max(12,(scanBottom-scanTop)*.12)&&xScore[x]>=xScore[x-1]&&xScore[x]>=xScore[x+1])peaks.push(x);
+  const clusters=[];for(const x of peaks){const q=clusters[clusters.length-1];if(q&&x-q.end<=3){q.end=x;q.sum+=x;q.count++;q.max=Math.max(q.max,xScore[x]);}else clusters.push({start:x,end:x,sum:x,count:1,max:xScore[x]});}
+  const lines=clusters.map(q=>({x:Math.round(q.sum/q.count),strength:q.max})).filter(q=>q.strength>(scanBottom-scanTop)*.14);
   let best=null;
   for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++){
-    const a=lines[i].x,b=lines[j].x,span=b-a;if(span<width*.45)continue;
-    const inside=lines.filter(q=>q.x>a+5&&q.x<b-5).length;
-    const score=inside+Math.min(10,lines[i].strength/((y1-y0)*.12))+Math.min(10,lines[j].strength/((y1-y0)*.12));
-    if(!best||score>best.score)best={a,b,score};
+    const a=lines[i].x,b=lines[j].x,span=b-a;if(span<width*.38)continue;
+    const inside=lines.filter(q=>q.x>a+4&&q.x<b-4).length;
+    const diff=Math.abs(inside-(days-1));
+    if(diff>4)continue;
+    const score=span/width*100-diff*12+Math.min(8,lines[i].strength/((scanBottom-scanTop)*.14))+Math.min(8,lines[j].strength/((scanBottom-scanTop)*.14));
+    if(!best||score>best.score)best={a,b,score,inside};
   }
-  const left=best?best.a:Math.round(width*.127),right=best?best.b:width-5;
-  const nameLines=lines.filter(q=>q.x<left&&q.x>width*.025);
-  const nl=nameLines.length?nameLines[nameLines.length-1].x:Math.round(left*.53);
-  const top=Math.round(height*.22),rh=Math.max(18,Math.round((right-left)/days*.43));
-  const n=Math.max(1,Math.floor((height-top)/rh));
-  return {top,rh,n,left:left+1,right:right-1,nl:nl+1,nr:left-1};
+  // Fallback keeps the previous approximate layout when the crop has faint rules.
+  const left=best?best.a:Math.round(width*.12),right=best?best.b:Math.round(width*.94);
+  const yScore=new Uint16Array(height);
+  for(let y=0;y<height;y++){let n=0;for(let x=left+2;x<right-2;x+=2){const k=(y*width+x)*4;if(data[k]<150&&data[k+1]<150&&data[k+2]<150)n++;}yScore[y]=n;}
+  const threshold=(right-left)*.28/2,ys=[];
+  for(let y=0;y<height;y++)if(yScore[y]>=threshold)ys.push(y);
+  const merged=[];for(const y of ys){const q=merged[merged.length-1];if(!q||y-q.end>2)merged.push({start:y,end:y});else q.end=y;}
+  const hlines=merged.map(q=>Math.round((q.start+q.end)/2));
+  const bands=[];for(let i=1;i<hlines.length;i++){const h=hlines[i]-hlines[i-1];if(h>=Math.max(12,height*.012)&&h<=Math.max(52,height*.12))bands.push({top:hlines[i-1]+1,height:h});}
+  // Use detected row separators; exclude header-like bands by their location only
+  // when a clear sequence of staff-height rows is present.
+  const plausible=bands.filter(b=>b.height>=Math.max(14,height*.014));
+  const top=plausible.length?plausible[0].top:Math.round(height*.20);
+  const rh=plausible.length?plausible[Math.floor(plausible.length/2)].height:Math.max(18,Math.round((right-left)/days*.43));
+  const rowBands=plausible.length>=2?plausible:[];
+  const leftLines=lines.filter(q=>q.x<left-3);
+  const codeRight=leftLines.length?leftLines[0].x:Math.round(left*.24);
+  const roleRight=leftLines.length>1?leftLines[1].x:Math.round(left*.55);
+  return {top,rh,n:rowBands.length||Math.max(1,Math.floor((height-top)/rh)),left:left+1,right:right-1,nl:roleRight+1,nr:left-1,codeLeft:0,codeRight,rowBands,dayCount:days};
 }
-function detectHorizontalBands(){if(!image)return [];const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(image,0,0);const {data,width,height}=x.getImageData(0,0,c.width,c.height);const left=Math.round(width*.125),right=width-5,span=right-left;const score=new Uint16Array(height);for(let y=0;y<height;y++){let dark=0;for(let xx=left;xx<right;xx+=2){const k=(y*width+xx)*4;if(data[k]<145&&data[k+1]<145&&data[k+2]<145)dark++;}score[y]=dark;}const threshold=span*.28/2,lines=[];for(let y=Math.round(height*.12);y<height-15;y++){if(score[y]>=threshold)lines.push(y);}const merged=[];for(const y of lines){if(!merged.length||y-merged[merged.length-1].end>2)merged.push({start:y,end:y});else merged[merged.length-1].end=y;}const ys=merged.map(v=>Math.round((v.start+v.end)/2));const bands=[];for(let i=1;i<ys.length;i++){const h=ys[i]-ys[i-1];if(h>=16&&h<=38)bands.push({top:ys[i-1]+1,height:h});}return bands;}
+function detectHorizontalBands(layout){return layout?.rowBands||[];}
 $ocr('ocrRun').onclick=async()=>{if(!image){alert('先に画像を選択してください');return}if(!window.Tesseract){alert('OCRエンジンを読み込めません。ネット接続を確認してください');return}
-await dictionaryReady;const previousRows=$ocr('ocrAppend').checked?JSON.parse(JSON.stringify(rows)):[];const year=+$ocr('ocrYear').value,month=+$ocr('ocrMonth').value;const days=new Date(year,month,0).getDate();const layout=detectTableGeometry(days);const {top,rh,n,left,right}=layout;const nl=Math.round(image.naturalWidth*.0756),nr=Math.round(image.naturalWidth*.1267);
+await dictionaryReady;const previousRows=$ocr('ocrAppend').checked?JSON.parse(JSON.stringify(rows)):[];const year=+$ocr('ocrYear').value,month=+$ocr('ocrMonth').value;const days=new Date(year,month,0).getDate();const layout=detectTableGeometry(days);const {top,rh,n,left,right,nl,nr}=layout;
 if(!(rh>0&&n>0&&right>left&&nr>nl)){alert('範囲の数値を確認してください');return}
 $ocr('ocrRun').disabled=true;const processStarted=performance.now();$ocr('ocrStatus').textContent='OCRエンジンを準備しています…（初回は時間がかかります）';
 let worker;try{
@@ -110,7 +125,7 @@ for(const word of words){const text=(word.text||'').trim();if(!text)continue;con
 const primaryNames=nameBuckets.map(bucket=>cleanStaffName(bucket.sort((a,b)=>a.x-b.x).map(v=>v.text).join('')));
 const needsNamePass=primaryNames.some(name=>!isPlausibleStaffName(name));
 const extraNameBuckets=scanBands.map(()=>[]);
-if(needsNamePass){const nameCropX=145,nameCropY=Math.round(image.naturalHeight*.125),nameCropW=125,nameCropH=image.naturalHeight-nameCropY-70,nameScale=2.5;
+if(needsNamePass){const nameCropX=Math.max(0,Math.round(nl*.45)),nameCropY=Math.round(image.naturalHeight*.02),nameCropW=Math.max(40,nr-nameCropX),nameCropH=image.naturalHeight-nameCropY-5,nameScale=2.5;
 const nameCanvas=cropCanvas(nameCropX,nameCropY,nameCropW,nameCropH,nameScale);
 const namePass=await worker.recognize(nameCanvas);const extraNameWords=namePass.data.words||[];
 for(const word of extraNameWords){const text=(word.text||'').trim(),b=word.bbox;if(!text||!b||(word.confidence??0)<30)continue;const cx=nameCropX+(b.x0+b.x1)/(2*nameScale),cy=nameCropY+(b.y0+b.y1)/(2*nameScale);if(cx<nl||cx>=nr)continue;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri>=0)extraNameBuckets[ri].push({x:cx,text,confidence:word.confidence??0});}}
@@ -216,7 +231,7 @@ function shiftedGlyphSimilarity(a,b){
   }
   return best;
 }
-function detectEmployeeCodeAnchors(words,imageHeight){const found=[];for(const w of words){const t=String(w.text||'').normalize('NFKC').replace(/[^0-9]/g,'');if(!/^\d{4,6}$/.test(t)||!w.bbox)continue;const x=(w.bbox.x0+w.bbox.x1)/2,cy=(w.bbox.y0+w.bbox.y1)/2;if(x>145||cy<imageHeight*.12||cy>imageHeight-70)continue;found.push({code:t,cy});}found.sort((a,b)=>a.cy-b.cy);const unique=[];for(const a of found){const prev=unique[unique.length-1];if(prev&&Math.abs(a.cy-prev.cy)<10){if(a.code.length>prev.code.length)unique[unique.length-1]=a;}else unique.push(a);}return unique;}
+function detectEmployeeCodeAnchors(words,imageHeight){const found=[];for(const w of words){const t=String(w.text||'').normalize('NFKC').replace(/[^0-9]/g,'');if(!/^\d{4,6}$/.test(t)||!w.bbox)continue;const x=(w.bbox.x0+w.bbox.x1)/2,cy=(w.bbox.y0+w.bbox.y1)/2;if(x>image.naturalWidth*.16||cy<imageHeight*.02||cy>imageHeight*.99)continue;found.push({code:t,cy});}found.sort((a,b)=>a.cy-b.cy);const unique=[];for(const a of found){const prev=unique[unique.length-1];if(prev&&Math.abs(a.cy-prev.cy)<10){if(a.code.length>prev.code.length)unique[unique.length-1]=a;}else unique.push(a);}return unique;}
 function hasCellInk(x,y,w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w));c.height=Math.max(1,Math.ceil(h));const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,x,y,w,h,0,0,c.width,c.height);const d=ctx.getImageData(0,0,c.width,c.height).data;let dark=0;for(let yy=2;yy<c.height-2;yy+=2)for(let xx=2;xx<c.width-2;xx+=2){const p=(yy*c.width+xx)*4;if(d[p]<125&&d[p+1]<125&&d[p+2]<125)dark++;}return dark>=3;}
 function selectBetterStaffName(a,b){if(!isPlausibleStaffName(a))return isPlausibleStaffName(b)?b:'';if(!isPlausibleStaffName(b))return a;const score=v=>{const jp=(v.match(/[一-龯々ぁ-んァ-ヶ]/g)||[]).length;const odd=(v.match(/[ヾヿ]/g)||[]).length;return jp*3-Math.max(0,v.length-6)*2-odd*4;};return score(b)>score(a)?b:a;}
 function cleanStaffName(raw){return String(raw||'').normalize('NFKC').replace(/[|丨｜!！［\[\]{}<>:：;；、，,.。・･_＝=~〜「」『』]/g,'').replace(/[0-9０-９]/g,'').replace(/\s+/g,'').trim();}
