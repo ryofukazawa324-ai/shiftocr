@@ -130,10 +130,14 @@ function detectTableGeometry(days){
   const top=plausible.length?plausible[0].top:Math.round(height*.20);
   const rh=plausible.length?plausible[Math.floor(plausible.length/2)].height:Math.max(18,Math.round((right-left)/days*.43));
   const rowBands=plausible.length>=2?plausible:[];
-  const leftLines=lines.filter(q=>q.x<left-3);
-  const codeRight=leftLines.length?leftLines[0].x:Math.round(left*.24);
-  const roleRight=leftLines.length>1?leftLines[1].x:Math.round(left*.55);
-  return {top,rh,n:rowBands.length||Math.max(1,Math.floor((height-top)/rh)),left:left+1,right:right-1,nl:roleRight+1,nr:left-1,codeLeft:0,codeRight,rowBands,dayCount:days,dayBoundaries};
+  const leftArea=Math.max(1,left);
+  // Staff metadata columns occupy the area immediately before day 1.
+  // Use proportional boundaries as a stable fallback; noisy vertical rules
+  // in red-filled cells must not shift names into day 1.
+  const codeRight=Math.round(leftArea*.25);
+  const roleRight=Math.round(leftArea*.58);
+  const nameLeft=roleRight+1,nameRight=left-2;
+  return {top,rh,n:rowBands.length||Math.max(1,Math.floor((height-top)/rh)),left:left+1,right:right-1,nl:nameLeft,nr:nameRight,codeLeft:0,codeRight,rowBands,dayCount:days,dayBoundaries};
 }
 function detectHorizontalBands(layout){return layout?.rowBands||[];}
 $ocr('ocrRun').onclick=async()=>{if(ocrProcessing)return;if(!image){$ocr('ocrStatus').textContent='画像を選択してください。';return}ocrProcessing=true;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='読み取り処理を開始しています…';let worker;const processStarted=performance.now();try{
@@ -155,7 +159,7 @@ const medianRowHeight=detectedHeights.length?detectedHeights[Math.floor(detected
 const scanBands=codeAnchors.length?codeAnchors.map(a=>({top:a.cy-medianRowHeight*.52,height:medianRowHeight*1.04,employeeCode:a.code})):fallbackBands;
 const buckets=scanBands.map(()=>Array.from({length:days},()=>[]));
 const nameBuckets=scanBands.map(()=>[]),roleBuckets=scanBands.map(()=>[]);
-for(const word of words){const text=(word.text||'').trim();if(!text)continue;const b=word.bbox;if(!b)continue;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri<0)continue;if(cx>=nl&&cx<nr){nameBuckets[ri].push({x:cx,text});continue;}if(cx>=Math.round(image.naturalWidth*.018)&&cx<nl){roleBuckets[ri].push(text);continue;}if(cx>=left&&cx<right){let di=-1;for(let d=0;d<days;d++){const x0=dayBoundaries[d],x1=dayBoundaries[d+1];if(cx>=x0&&cx<x1){di=d;break;}}if(di>=0)buckets[ri][di].push({text,confidence:word.confidence??0});}}
+for(const word of words){const text=(word.text||'').trim();if(!text)continue;const b=word.bbox;if(!b)continue;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri<0)continue;if(cx>=nl&&cx<nr){nameBuckets[ri].push({x:cx,text});continue;}if(cx>=Math.round(image.naturalWidth*.012)&&cx<nl){roleBuckets[ri].push(text);continue;}if(cx>=left&&cx<right){let di=-1;for(let d=0;d<days;d++){const x0=dayBoundaries[d],x1=dayBoundaries[d+1];if(cx>=x0&&cx<x1){di=d;break;}}if(di>=0)buckets[ri][di].push({text,confidence:word.confidence??0});}}
 const primaryNames=nameBuckets.map(bucket=>cleanStaffName(bucket.sort((a,b)=>a.x-b.x).map(v=>v.text).join('')));
 const needsNamePass=primaryNames.some(name=>!isPlausibleStaffName(name));
 const extraNameBuckets=scanBands.map(()=>[]);
