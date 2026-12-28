@@ -57,6 +57,20 @@ $('person').onchange=render;$('year').onchange=savePeriod;$('month').onchange=sa
 $('export').onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shiftocr_backup.json';a.click();URL.revokeObjectURL(a.href);};
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v.people)||!v.records)throw new Error('形式が違います');if(!confirm('現在のデータをバックアップ内容で置き換えます。よろしいですか？'))return;db=v;persist();refreshPeople();}catch(err){alert('読み込みできません：'+err.message)}e.target.value='';};
 const now=new Date(),last=db.lastPeriod||{};$('year').value=last.year||now.getFullYear();$('month').value=last.month||now.getMonth()+1;refreshPeople();
+// Keep mode switching independent from the OCR engine. Even if an OCR library
+// or OCR script fails to initialize, users can still open the OCR panel.
+function switchAppMode(mode){
+  const manual=$('manualMode'),ocr=$('ocrMode');
+  const manualBtn=$('manualModeBtn'),ocrBtn=$('ocrModeBtn');
+  if(!manual||!ocr||!manualBtn||!ocrBtn)return;
+  const showOcr=mode==='ocr';
+  manual.classList.toggle('hidden',showOcr);
+  ocr.classList.toggle('hidden',!showOcr);
+  manualBtn.className=showOcr?'sub':'active';
+  ocrBtn.className=showOcr?'active':'sub';
+}
+$('manualModeBtn').addEventListener('click',()=>switchAppMode('manual'));
+$('ocrModeBtn').addEventListener('click',()=>switchAppMode('ocr'));
 </script><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script>
 const ocrNow=new Date(); const ocrLast=JSON.parse(localStorage.getItem('shiftocr-ocr-last-period')||'null')||{}; document.getElementById('ocrYear').value=ocrLast.year||ocrNow.getFullYear(); document.getElementById('ocrMonth').value=ocrLast.month||ocrNow.getMonth()+1;
 
