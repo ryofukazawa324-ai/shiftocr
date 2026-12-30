@@ -26,9 +26,34 @@
 <div id="calendarView" class="hidden"><h2>月間カレンダー</h2><div id="calendar" class="calendar"></div></div>
 </section>
 <section class="panel"><h2>データのバックアップ</h2><div class="toolbar"><button id="export" class="sub">バックアップを書き出す</button><div class="field"><label for="importFile">バックアップファイルを読み込む</label><input id="importFile" type="file" accept="application/json"></div></div><p class="footer">データはこのブラウザ内（この端末）に保存されます。ブラウザのデータ消去や別端末への移行に備えて、定期的にバックアップを書き出してください。</p></section>
-</div><div id="ocrMode" class="hidden"><section class="panel"><h2>1. 年月と画像ブロックを指定</h2><div class="row"><div class="field"><label for="ocrFile">切り取ったブロック画像（PNG / JPG）</label><input id="ocrFile" type="file" accept="image/png,image/jpeg,image/webp" multiple></div><div class="field"><label for="ocrYear">年</label><input id="ocrYear" type="number" min="2000" max="2100"></div><div class="field"><label for="ocrMonth">月</label><input id="ocrMonth" type="number" min="1" max="12"></div></div><p class="hint">複数のブロック画像をまとめて選択できます。新しく選択した画像セットは既存結果を置き換え、セット内の2枚目以降は自動的に前の結果へ追加・統合します。既存データに別途追加したい場合だけチェックを入れてください。社員コードまたは氏名を手掛かりに同じスタッフの行をまとめます。画像データは外部サーバーへ送信せず、このページ内で処理します（OCRエンジンの初回読み込みにはインターネット接続が必要です）。</p><label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="ocrAppend" type="checkbox" checked style="min-width:auto">既存結果に追加・同じスタッフの勤務日を統合する</label><div id="ocrCropPanel" class="hidden" style="margin-top:12px"><div class="hint">「調整する範囲」で選んだ枠だけ操作できます。枠の内側をドラッグすると移動、四隅・上下左右の白い丸をドラッグすると幅や高さを変更できます。画像ごとに設定できます。</div><div id="ocrCropStage" style="position:relative;display:inline-block;max-width:100%;line-height:0"><img id="ocrPreview" class="preview" alt="項目別切り取り範囲" style="display:block;max-height:520px"><div id="ocrCropInfoBox" style="position:absolute;border:2px solid #087cff;background:rgba(8,124,255,.12)"></div><div id="ocrCropDateBox" style="position:absolute;border:2px solid #b05ad6;background:rgba(176,90,214,.12)"></div></div><div class="row" style="margin:10px 0"><label>調整する範囲</label><select id="ocrCropField"><option value="info" selected>担当者情報（社員コード・役職・氏名）</option><option value="date">日付・勤務区分</option></select><button id="ocrCropReset" class="sub" type="button">初期位置に戻す</button></div><div class="row"><button id="ocrCropPrev" class="sub" type="button">前の画像</button><span id="ocrCropCounter" class="hint"></span><button id="ocrCropNext" class="sub" type="button">次の画像</button></div></div><div id="ocrStatus" class="status">画像を選択してください。</div><div class="row" style="margin-top:12px"><button id="ocrRun" disabled>読み取り開始</button></div></section>
-<section class="panel hidden" id="ocrResults"><div class="row" style="justify-content:space-between"><h2>3. 読み取り結果</h2><button id="ocrXlsx">Excelをダウンロード</button></div><p class="hint">社員コードを内部的な行識別に使い、氏名・勤務区分を同じ行に対応付けます。社員コード自体はExcelには出力しません。</p><div class="tablewrap"><table id="ocrGrid"></table></div></section>
-</div></main>
+</div><div id="ocrMode" class="hidden">
+<section class="panel"><h2>画像の格子設定</h2>
+<p class="hint">勤務表画像を選択し、1日目・最初のスタッフのセルの位置とサイズを指定します。日付方向は月の日数、スタッフ方向は指定行数で等間隔に切り出します。文字認識は行いません。</p>
+<div class="toolbar">
+<div class="field"><label for="ocrFile">勤務表画像</label><input id="ocrFile" type="file" accept="image/png,image/jpeg,image/webp"></div>
+<div class="field"><label for="ocrYear">年</label><input id="ocrYear" type="number" min="2000" max="2100" value="2026"></div>
+<div class="field"><label for="ocrMonth">月</label><input id="ocrMonth" type="number" min="1" max="12" value="1"></div>
+<div class="field"><label for="gridRows">スタッフ行数</label><input id="gridRows" type="number" min="1" max="500" value="20"></div>
+</div>
+<div id="gridSetup" class="hidden" style="margin-top:12px">
+<img id="gridPreview" class="preview" alt="勤務表画像" style="display:block;max-height:65vh">
+<div class="toolbar" style="margin-top:10px">
+<div class="field"><label for="gridX">1日目のX位置（px）</label><input id="gridX" type="number" min="0" value="0"></div>
+<div class="field"><label for="gridY">最初の行のY位置（px）</label><input id="gridY" type="number" min="0" value="0"></div>
+<div class="field"><label for="gridW">1日分のセル幅（px）</label><input id="gridW" type="number" min="1" value="30"></div>
+<div class="field"><label for="gridH">1スタッフ分の行高（px）</label><input id="gridH" type="number" min="1" value="22"></div>
+</div>
+<p class="hint">画像上で最初の勤務セルの左上をタップするとX・Y位置を設定できます。幅と高さは最初のセルに合わせて入力してください。</p>
+<div class="row"><button id="gridBuild">日付別に切り出す</button><button id="gridReset" class="sub">設定を初期化</button></div>
+</div>
+<div id="gridStatus" class="status">画像を選択してください。</div>
+</section>
+<section id="gridResults" class="panel hidden">
+<div class="row" style="justify-content:space-between"><h2>日付別の勤務画像</h2><label>表示日 <select id="gridDay"></select></label></div>
+<div class="row"><button id="gridPrev" class="sub">前の日</button><button id="gridNext" class="sub">次の日</button><span id="gridDayStatus" class="hint"></span></div>
+<div id="gridStaffList" class="tablewrap" style="display:grid;gap:8px;margin-top:12px"></div>
+</section>
+</div></div></main></main>
 <script>
 const SHIFT_CODES=["早","遅","開","中1","中2","中3","茂呂","フル","会議①","会議②","研修","新研修","応援","有給","早13","早1330","早14","早1430","早15","早16","早1630","早17","早1730","早18","早1830","早1930","早20","学方針","開14","開15","開16","開17","開18","開19","開1930","早123","1014","1015","1016","1016半","1017","1018","1115","1115半","1116","1117","1118","1119","12L","13L","14L","15L","16L","1630L","17L","1730L","18L","1830L","10遅","10半遅","1114","1216","1217","1218","1219","1316","1317","1318","1319","1320","1418","1419","1519","1520","1619","1620"];
 const KEY='shiftocr-personal-v1';
@@ -71,216 +96,17 @@ function switchAppMode(mode){
 }
 $('manualModeBtn').addEventListener('click',()=>switchAppMode('manual'));
 $('ocrModeBtn').addEventListener('click',()=>switchAppMode('ocr'));
-</script><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script>
+</script><script>
 const ocrNow=new Date(); const ocrLast=JSON.parse(localStorage.getItem('shiftocr-ocr-last-period')||'null')||{}; document.getElementById('ocrYear').value=ocrLast.year||ocrNow.getFullYear(); document.getElementById('ocrMonth').value=ocrLast.month||ocrNow.getMonth()+1;
 
-const $ocr=id=>document.getElementById(id);let image=null,rows=[],detectedBands=[]; const OCR_STORE='shiftocr-ocr-results-v1'; function ocrKey(){return $ocr('ocrYear').value+'-'+String($ocr('ocrMonth').value).padStart(2,'0')} function saveOcrRows(){localStorage.setItem(OCR_STORE,JSON.stringify({...JSON.parse(localStorage.getItem(OCR_STORE)||'{}'),[ocrKey()]:rows}));localStorage.setItem('shiftocr-ocr-last-period',JSON.stringify({year:Number($ocr('ocrYear').value),month:Number($ocr('ocrMonth').value)}));} function loadOcrRows(){rows=[];$ocr('ocrGrid').innerHTML='';$ocr('ocrResults').classList.add('hidden');$ocr('ocrStatus').textContent='画像を選択して新しく読み取ってください。以前のOCR結果は自動表示しません。';}let vocab=[];const dictionaryReady=fetch('./shift_patterns.json').then(r=>{if(!r.ok)throw new Error('勤務区分辞書を読み込めません');return r.json();}).then(v=>{vocab=v.map(String);$ocr('ocrStatus').textContent='勤務区分辞書 '+vocab.length+' 件を読み込みました。画像を選択してください。';}).catch(e=>{$ocr('ocrStatus').textContent=e.message+'。ページを再読み込みしてください。';});
-let ocrFileQueue=[],ocrQueueIndex=0,ocrQueueRunning=false,ocrProcessing=false,ocrBatchStats=[],ocrCropRanges=[],ocrCropEditingIndex=0,ocrCropDrag=null;
-const cropDefaults={info:{x0:0,x1:.42,y0:0,y1:1},date:{x0:.42,x1:1,y0:0,y1:1}};
-function cropRangeFor(i){return ocrCropRanges[i]||(ocrCropRanges[i]=JSON.parse(JSON.stringify(cropDefaults)));}
-function updateCropLines(){const img=$ocr('ocrPreview');if(!img.clientWidth||!img.clientHeight)return;const rs=cropRangeFor(ocrCropEditingIndex),active=$ocr('ocrCropField').value;for(const k of Object.keys(cropDefaults)){const r=rs[k],el=$ocr('ocrCrop'+k[0].toUpperCase()+k.slice(1)+'Box'),isActive=k===active;el.style.left=r.x0*100+'%';el.style.top=r.y0*100+'%';el.style.width=(r.x1-r.x0)*100+'%';el.style.height=(r.y1-r.y0)*100+'%';el.style.touchAction='none';el.style.cursor=isActive?'move':'default';el.style.opacity=isActive?'1':'.25';el.style.pointerEvents=isActive?'auto':'none';el.style.zIndex=isActive?'5':'1';if(!el.dataset.handles){el.dataset.handles='1';['nw','n','ne','e','se','s','sw','w'].forEach(pos=>{const h=document.createElement('span');h.dataset.handle=pos;h.style.cssText='position:absolute;width:14px;height:14px;background:#fff;border:2px solid #087cff;border-radius:50%;box-sizing:border-box;z-index:8;';const xy={nw:'left:-8px;top:-8px;cursor:nwse-resize',n:'left:calc(50% - 7px);top:-8px;cursor:ns-resize',ne:'right:-8px;top:-8px;cursor:nesw-resize',e:'right:-8px;top:calc(50% - 7px);cursor:ew-resize',se:'right:-8px;bottom:-8px;cursor:nwse-resize',s:'left:calc(50% - 7px);bottom:-8px;cursor:ns-resize',sw:'left:-8px;bottom:-8px;cursor:nesw-resize',w:'left:-8px;top:calc(50% - 7px);cursor:ew-resize'};h.style.cssText+=';'+xy[pos];el.appendChild(h);});}}}
-let cropSnapLines={x:[],y:[]};function detectCropSnapLines(img){const c=document.createElement('canvas'),w=240,h=320;c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);const d=x.getImageData(0,0,w,h).data,ys=[],xs=[];for(let y=2;y<h-2;y++){let n=0;for(let xx=2;xx<w-2;xx+=2){const p=(y*w+xx)*4;if(d[p]<155&&d[p+1]<155&&d[p+2]<155)n++;}if(n>w*.48)ys.push(y/h);}for(let xx=2;xx<w-2;xx++){let n=0;for(let y=2;y<h-2;y+=2){const p=(y*w+xx)*4;if(d[p]<155&&d[p+1]<155&&d[p+2]<155)n++;}if(n>h*.32)xs.push(xx/w);}cropSnapLines={x:xs,y:ys};}function snapCropValue(v,axis){const list=cropSnapLines[axis],tol=axis==='x'?.012:.012;let best=v,dist=tol;for(const p of list){const d=Math.abs(p-v);if(d<dist){dist=d;best=p;}}return best;}function showCropImage(i){ocrCropEditingIndex=i;const f=ocrFileQueue[i],reader=new FileReader();reader.onload=()=>{$ocr('ocrPreview').onload=()=>{detectCropSnapLines($ocr('ocrPreview'));updateCropLines();};$ocr('ocrPreview').src=reader.result;$ocr('ocrCropPanel').classList.remove('hidden');$ocr('ocrCropCounter').textContent=(i+1)+' / '+ocrFileQueue.length+' 枚目';$ocr('ocrCropPrev').disabled=i===0;$ocr('ocrCropNext').textContent=i===ocrFileQueue.length-1?'位置を確定':'次の画像';};reader.readAsDataURL(f);}
-function loadQueuedOcrImage(i){const f=ocrFileQueue[i],rs=cropRangeFor(i),reader=new FileReader();reader.onload=()=>{const src=new Image();src.onload=()=>{const crop={};for(const k of Object.keys(cropDefaults)){const r=rs[k],x=Math.round(r.x0*src.naturalWidth),y=Math.round(r.y0*src.naturalHeight),w=Math.max(1,Math.round((r.x1-r.x0)*src.naturalWidth)),h=Math.max(1,Math.round((r.y1-r.y0)*src.naturalHeight)),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(src,x,y,w,h,0,0,w,h);crop[k]=c.toDataURL('image/png');}image=src;image._fieldCrops=crop;$ocr('ocrRun').disabled=false;$ocr('ocrStatus').textContent='画像 '+(i+1)+'：担当者情報・日付の2範囲を切り出しました。';if(ocrQueueRunning)$ocr('ocrRun').click();};src.src=reader.result;};reader.readAsDataURL(f);}
-for(const k of Object.keys(cropDefaults)){const el=$ocr('ocrCrop'+k[0].toUpperCase()+k.slice(1)+'Box');let drag=null;el.addEventListener('pointerdown',e=>{if(k!==$ocr('ocrCropField').value)return;const r=cropRangeFor(ocrCropEditingIndex)[k],handle=e.target.dataset.handle||null;drag={x:e.clientX,y:e.clientY,orig:{...r},handle};el.setPointerCapture(e.pointerId);e.preventDefault();});el.addEventListener('pointermove',e=>{if(!drag)return;const rect=$ocr('ocrPreview').getBoundingClientRect(),dx=(e.clientX-drag.x)/rect.width,dy=(e.clientY-drag.y)/rect.height,r=cropRangeFor(ocrCropEditingIndex)[k],o=drag.orig,min=.025;if(!drag.handle){const w=o.x1-o.x0,h=o.y1-o.y0;r.x0=Math.max(0,Math.min(1-w,o.x0+dx));r.x1=r.x0+w;r.y0=Math.max(0,Math.min(1-h,o.y0+dy));r.y1=r.y0+h;}else{const p=drag.handle;if(p.includes('w'))r.x0=Math.max(0,Math.min(o.x1-min,o.x0+dx));if(p.includes('e'))r.x1=Math.min(1,Math.max(o.x0+min,o.x1+dx));if(p.includes('n'))r.y0=Math.max(0,Math.min(o.y1-min,o.y0+dy));if(p.includes('s'))r.y1=Math.min(1,Math.max(o.y0+min,o.y1+dy));}for(const edge of ['x0','x1'])r[edge]=snapCropValue(r[edge],'x');for(const edge of ['y0','y1'])r[edge]=snapCropValue(r[edge],'y');const other=cropRangeFor(ocrCropEditingIndex)[k==='info'?'date':'info'];other.y0=r.y0;other.y1=r.y1;updateCropLines();});el.addEventListener('pointerup',()=>drag=null);el.addEventListener('pointercancel',()=>drag=null);}
-$ocr('ocrCropField').onchange=updateCropLines;$ocr('ocrCropReset').onclick=()=>{ocrCropRanges[ocrCropEditingIndex]=JSON.parse(JSON.stringify(cropDefaults));updateCropLines();};$ocr('ocrCropPrev').onclick=()=>showCropImage(Math.max(0,ocrCropEditingIndex-1));$ocr('ocrCropNext').onclick=()=>{if(ocrCropEditingIndex<ocrFileQueue.length-1)showCropImage(ocrCropEditingIndex+1);else{$ocr('ocrStatus').textContent='全画像の範囲を確定しました。読み取り開始ボタンが有効になりました。';$ocr('ocrRun').disabled=false;}};
-$ocr('ocrFile').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);if(!files.length){image=null;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='画像を選択してください。';return;}ocrFileQueue=files;ocrQueueIndex=0;ocrQueueRunning=false;ocrBatchStats=[];ocrCropRanges=files.map(()=>JSON.parse(JSON.stringify(cropDefaults)));$ocr('ocrAppend').checked=false;$ocr('ocrRun').disabled=true;showCropImage(0);});
-function cropCanvas(x,y,w,h,scale=3){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingEnabled=true;ctx.drawImage(image,x,y,w,h,0,0,c.width,c.height);return c;}
-async function recognize(canvas,worker){const r=await worker.recognize(canvas);return (r.data.text||'').replace(/[\\r\\n\\t]/g,' ').trim();}
-function detectTableGeometry(days){
-  const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
-  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
-  const {data,width,height}=ctx.getImageData(0,0,c.width,c.height);
-  // Find long vertical rules. A shift block normally contains one dense run
-  // of approximately one vertical line per day, regardless of crop position.
-  const xScore=new Uint16Array(width),scanTop=Math.floor(height*.04),scanBottom=Math.floor(height*.98);
-  for(let x=0;x<width;x++){let n=0;for(let y=scanTop;y<scanBottom;y+=2){const k=(y*width+x)*4;if(data[k]<150&&data[k+1]<150&&data[k+2]<150)n++;}xScore[x]=n;}
-  const peaks=[];for(let x=1;x<width-1;x++)if(xScore[x]>Math.max(12,(scanBottom-scanTop)*.12)&&xScore[x]>=xScore[x-1]&&xScore[x]>=xScore[x+1])peaks.push(x);
-  const clusters=[];for(const x of peaks){const q=clusters[clusters.length-1];if(q&&x-q.end<=3){q.end=x;q.sum+=x;q.count++;q.max=Math.max(q.max,xScore[x]);}else clusters.push({start:x,end:x,sum:x,count:1,max:xScore[x]});}
-  const lines=clusters.map(q=>({x:Math.round(q.sum/q.count),strength:q.max})).filter(q=>q.strength>(scanBottom-scanTop)*.14);
-  let best=null;
-  for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++){
-    const a=lines[i].x,b=lines[j].x,span=b-a;if(span<width*.38)continue;
-    const inside=lines.filter(q=>q.x>a+4&&q.x<b-4).length;
-    const diff=Math.abs(inside-(days-1));
-    if(diff>4)continue;
-    const score=span/width*100-diff*12+Math.min(8,lines[i].strength/((scanBottom-scanTop)*.14))+Math.min(8,lines[j].strength/((scanBottom-scanTop)*.14));
-    if(!best||score>best.score)best={a,b,score,inside};
-  }
-  // Fallback keeps the previous approximate layout when the crop has faint rules.
-  const left=best?best.a:Math.round(width*.12),right=best?best.b:Math.round(width*.94);
-  const detectedDayLines=best?lines.filter(q=>q.x>=best.a-2&&q.x<=best.b+2).map(q=>q.x).sort((a,b)=>a-b):[];
-  let dayBoundaries;
-  if(detectedDayLines.length===days+1)dayBoundaries=detectedDayLines;
-  else dayBoundaries=Array.from({length:days+1},(_,i)=>left+(right-left)*i/days);
-  const yScore=new Uint16Array(height);
-  for(let y=0;y<height;y++){let n=0;for(let x=left+2;x<right-2;x+=2){const k=(y*width+x)*4;if(data[k]<150&&data[k+1]<150&&data[k+2]<150)n++;}yScore[y]=n;}
-  const threshold=(right-left)*.28/2,ys=[];
-  for(let y=0;y<height;y++)if(yScore[y]>=threshold)ys.push(y);
-  const merged=[];for(const y of ys){const q=merged[merged.length-1];if(!q||y-q.end>2)merged.push({start:y,end:y});else q.end=y;}
-  const hlines=merged.map(q=>Math.round((q.start+q.end)/2));
-  const bands=[];for(let i=1;i<hlines.length;i++){const h=hlines[i]-hlines[i-1];if(h>=Math.max(12,height*.012)&&h<=Math.max(52,height*.12))bands.push({top:hlines[i-1]+1,height:h});}
-  // Use detected row separators; exclude header-like bands by their location only
-  // when a clear sequence of staff-height rows is present.
-  const plausible=bands.filter(b=>b.height>=Math.max(14,height*.014));
-  const top=plausible.length?plausible[0].top:Math.round(height*.20);
-  const rh=plausible.length?plausible[Math.floor(plausible.length/2)].height:Math.max(18,Math.round((right-left)/days*.43));
-  const rowBands=plausible.length>=2?plausible:[];
-  const leftArea=Math.max(1,left);
-  // Staff metadata columns occupy the area immediately before day 1.
-  // Use proportional boundaries as a stable fallback; noisy vertical rules
-  // in red-filled cells must not shift names into day 1.
-  const codeRight=Math.round(leftArea*.25);
-  const roleRight=Math.round(leftArea*.58);
-  const nameLeft=roleRight+1,nameRight=left-2;
-  return {top,rh,n:rowBands.length||Math.max(1,Math.floor((height-top)/rh)),left:left+1,right:right-1,nl:nameLeft,nr:nameRight,codeLeft:0,codeRight,rowBands,dayCount:days,dayBoundaries};
-}
-function detectHorizontalBands(layout){return layout?.rowBands||[];}
-$ocr('ocrCropPrev').onclick=()=>showCropImage(Math.max(0,ocrCropEditingIndex-1));
-$ocr('ocrCropNext').onclick=()=>{if(ocrCropEditingIndex<ocrFileQueue.length-1){showCropImage(ocrCropEditingIndex+1);}else{$ocr('ocrStatus').textContent='切り取り位置を確定しました。OCR処理を開始します…';$ocr('ocrRun').disabled=false;$ocr('ocrRun').click();}};
-$ocr('ocrRun').onclick=async()=>{if(ocrProcessing)return;if(ocrFileQueue.length&&!ocrQueueRunning&&ocrQueueIndex===0){ocrQueueRunning=true;ocrBatchStats=[];$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='切り取り範囲を反映して画像を準備しています…';loadQueuedOcrImage(0);return}if(!image){$ocr('ocrStatus').textContent='画像を選択してください。';return}ocrProcessing=true;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='読み取り処理を開始しています…';let worker;const processStarted=performance.now();try{
-if(!window.Tesseract)throw new Error('OCRエンジンを読み込めません。ネット接続またはCDNへのアクセスを確認してください。');
-await dictionaryReady;const previousRows=$ocr('ocrAppend').checked?JSON.parse(JSON.stringify(rows)):[];const year=+$ocr('ocrYear').value,month=+$ocr('ocrMonth').value;if(!year||month<1||month>12)throw new Error('年月を正しく指定してください。');const days=new Date(year,month,0).getDate();const layout=detectTableGeometry(days);const {top,rh,n,left,right,nl,nr,codeRight,dayBoundaries}=layout;
-if(!(rh>0&&n>0&&right>left&&nr>nl))throw new Error('画像内の表範囲を検出できません。横罫線・縦罫線が含まれるように切り取ってください。');
-$ocr('ocrStatus').textContent='OCRエンジンを準備しています…（初回は時間がかかります）';
-worker=await Tesseract.createWorker('jpn+eng',1,{logger:m=>{if(m.status)$ocr('ocrStatus').textContent='切り取り範囲を解析中：'+m.status+' '+Math.round((m.progress||0)*100)+'%';}});
-await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
-const fallbackBands=detectedBands.length?detectedBands:Array.from({length:n},(_,i)=>({top:top+i*rh,height:rh}));
-const ranges=cropRangeFor(ocrQueueIndex),ocrScale=2.5;
-const recognizeRegion=async(key,label)=>{const r=ranges[key],sx=Math.round(r.x0*image.naturalWidth),sy=Math.round(r.y0*image.naturalHeight),sw=Math.max(1,Math.round((r.x1-r.x0)*image.naturalWidth)),sh=Math.max(1,Math.round((r.y1-r.y0)*image.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*ocrScale));c.height=Math.max(1,Math.round(sh*ocrScale));const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(image,sx,sy,sw,sh,0,0,c.width,c.height);$ocr('ocrStatus').textContent=label+'範囲を'+ocrScale+'倍に拡大して解析しています…';const result=await worker.recognize(c);const found=result.data.words||[];for(const word of found){if(word.bbox){word.bbox.x0=word.bbox.x0/ocrScale+sx;word.bbox.x1=word.bbox.x1/ocrScale+sx;word.bbox.y0=word.bbox.y0/ocrScale+sy;word.bbox.y1=word.bbox.y1/ocrScale+sy;}}return found;};
-const infoWords=await recognizeRegion('info','担当者情報（社員コード・役職・氏名）');
-const dateWords=await recognizeRegion('date','日付・勤務区分');
-const words=[...infoWords,...dateWords];
-const codeAnchors=detectEmployeeCodeAnchors(words,image.naturalHeight);
-const detectedHeights=fallbackBands.map(b=>b.height).filter(h=>h>=8&&h<=image.naturalHeight*.18).sort((a,b)=>a-b);
-const medianRowHeight=detectedHeights.length?detectedHeights[Math.floor(detectedHeights.length/2)]:Math.max(16,Math.min(64,image.naturalHeight*.035));
-// A partial crop may contain only a few staff rows. One valid employee-code anchor
-// is enough to switch to code-led row grouping; requiring 12 lost small blocks.
-const scanBands=codeAnchors.length?codeAnchors.map(a=>({top:a.cy-medianRowHeight*.52,height:medianRowHeight*1.04,employeeCode:a.code})):fallbackBands;
-const buckets=scanBands.map(()=>Array.from({length:days},()=>[]));
-const nameBuckets=scanBands.map(()=>[]),roleBuckets=scanBands.map(()=>[]);
-for(const word of words){const text=(word.text||'').trim();if(!text)continue;const b=word.bbox;if(!b)continue;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri<0)continue;if(cx>=nl&&cx<nr){nameBuckets[ri].push({x:cx,text});continue;}if(cx>=codeRight&&cx<nl){roleBuckets[ri].push(text);continue;}if(cx>=left&&cx<right){let di=-1;for(let d=0;d<days;d++){const x0=dayBoundaries[d],x1=dayBoundaries[d+1];if(cx>=x0&&cx<x1){di=d;break;}}if(di>=0)buckets[ri][di].push({text,confidence:word.confidence??0});}}
-const primaryNames=nameBuckets.map(bucket=>cleanStaffName(bucket.sort((a,b)=>a.x-b.x).map(v=>v.text).join('')));
-const needsNamePass=primaryNames.some(name=>!isPlausibleStaffName(name));
-const extraNameBuckets=scanBands.map(()=>[]);
-if(needsNamePass){const nameCropX=Math.max(0,Math.round(nl*.45)),nameCropY=Math.round(image.naturalHeight*.02),nameCropW=Math.max(40,nr-nameCropX),nameCropH=image.naturalHeight-nameCropY-5,nameScale=2.5;
-const nameCanvas=cropCanvas(nameCropX,nameCropY,nameCropW,nameCropH,nameScale);
-const namePass=await worker.recognize(nameCanvas);const extraNameWords=namePass.data.words||[];
-for(const word of extraNameWords){const text=(word.text||'').trim(),b=word.bbox;if(!text||!b||(word.confidence??0)<30)continue;const cx=nameCropX+(b.x0+b.x1)/(2*nameScale),cy=nameCropY+(b.y0+b.y1)/(2*nameScale);if(cx<nl||cx>=nr)continue;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri>=0)extraNameBuckets[ri].push({x:cx,text,confidence:word.confidence??0});}}
-rows=scanBands.map((band,i)=>{const primary=primaryNames[i];const backup=cleanStaffName(extraNameBuckets[i].sort((a,b)=>a.x-b.x).map(v=>v.text).join(''));const rawName=selectBetterStaffName(primary,backup);const role=roleBuckets[i].join('').normalize('NFKC').replace(/[\\s|丨!！。、．·_=]/g,'').toUpperCase();const rawCells=buckets[i].map(parts=>parts.filter(p=>(p.confidence??0)>=30).map(p=>p.text).join(''));const normalizedCells=rawCells.map(raw=>normalize(raw));return {name:cleanStaffName(rawName),role,employeeCode:band.employeeCode||'',cells:normalizedCells,_needsTemplate:rawCells.map((raw,d)=>!raw.trim()||!isExactShiftCode(raw)),_band:band};}).filter(r=>r.employeeCode||isPlausibleStaffName(r.name));
-const earlyOpenStats=await applyEarlyOpenTemplateCorrection(rows,words,{left,right,days});
-$ocr('ocrStatus').textContent='勤務区分の画像テンプレート照合が完了しました。Excelデータを作成しています…';
-const elapsed=((performance.now()-processStarted)/1000).toFixed(1);const nameCount=rows.filter(r=>isPlausibleStaffName(r.name)).length;const roleCount=rows.filter(r=>r.role).length;const codeCount=rows.filter(r=>r.employeeCode).length;const shiftCount=rows.reduce((n,r)=>n+r.cells.filter(Boolean).length,0);const blankShiftCount=rows.reduce((n,r)=>n+r.cells.filter(v=>!v).length,0);const totalCells=rows.length*days;const fillRate=totalCells?Math.round(shiftCount/totalCells*100):0;rows=rows.map(({_band,_needsTemplate,...r})=>r);if(previousRows.length){const merged=new Map();for(const r of previousRows){const key=r.employeeCode?'code:'+r.employeeCode:'name:'+String(r.name||'').trim();merged.set(key,{...r,cells:[...(r.cells||[])]});}for(const r of rows){const key=r.employeeCode?'code:'+r.employeeCode:'name:'+String(r.name||'').trim();if(merged.has(key)){const target=merged.get(key);if(r.name)target.name=r.name;if(r.role)target.role=r.role;if(r.employeeCode)target.employeeCode=r.employeeCode;target.cells=Array.from({length:Math.max(target.cells.length,r.cells.length)},(_,i)=>r.cells[i]||target.cells[i]||'');}else merged.set(key,r);}rows=[...merged.values()];}render();saveOcrRows();$ocr('ocrResults').classList.remove('hidden');ocrBatchStats.push({file:ocrFileQueue[ocrQueueIndex]?.name||('画像'+(ocrQueueIndex+1)),rows:scanBands.length,names:nameCount,codes:codeAnchors.length,shifts:shiftCount});const batchRows=ocrBatchStats.reduce((n,x)=>n+x.rows,0),batchNames=ocrBatchStats.reduce((n,x)=>n+x.names,0);$ocr('ocrStatus').textContent='完了：'+elapsed+'秒／処理済み '+ocrBatchStats.length+' / '+ocrFileQueue.length+'枚／各画像の検出行 '+ocrBatchStats.map((x,i)=>(i+1)+'枚目 '+x.rows+'行').join('・')+'／4枚合計 '+batchRows+'行・氏名認識 '+batchNames+'件／統合後 '+rows.length+'名。今回の画像：社員コード '+codeAnchors.length+'件・勤務区分 '+shiftCount+'件。';
-}catch(err){$ocr('ocrStatus').textContent='読み取りエラー：'+(err&&err.message?err.message:String(err));}finally{if(worker)try{await worker.terminate();}catch(cleanupError){}ocrProcessing=false;if(ocrQueueRunning&&ocrQueueIndex+1<ocrFileQueue.length){ocrQueueIndex++;loadQueuedOcrImage(ocrQueueIndex);}else{ocrQueueRunning=false;$ocr('ocrRun').disabled=false;if(ocrFileQueue.length>1)$ocr('ocrStatus').textContent+='（選択した '+ocrFileQueue.length+' 枚の処理が終了しました）';}}};
-
-async function applyEarlyOpenTemplateCorrection(targetRows,words,layout){
-  // Read the source image once. Every cell and every dictionary entry is compared
-  // against this shared pixel buffer, avoiding per-cell canvas creation/readback.
-  const source=document.createElement('canvas');
-  source.width=image.naturalWidth;source.height=image.naturalHeight;
-  const sourceCtx=source.getContext('2d',{willReadFrequently:true});
-  sourceCtx.drawImage(image,0,0);
-  const pixels=sourceCtx.getImageData(0,0,source.width,source.height);
-  const canonicalByMatch=new Map(vocab.map(v=>[normalizeShiftKey(v),v]));
-  const templates=new Map(vocab.map(v=>[v,[]]));
-  for(const word of words){
-    const rawLabel=String(word.text||'').normalize('NFKC').replace(/\s/g,'');
-    const label=canonicalByMatch.get(normalizeShiftKey(rawLabel));
-    if(!label||!word.bbox||(word.confidence??0)<78)continue;
-    const q=word.bbox;
-    const sig=signatureFromPixels(pixels,Math.max(0,q.x0-1),Math.max(0,q.y0-1),
-      Math.min(source.width-q.x0+1,q.x1-q.x0+2),Math.min(source.height-q.y0+1,q.y1-q.y0+2),true);
-    if(sig){const arr=templates.get(label);if(arr.length<4)arr.push(sig);}
-  }
-  const usable=[...templates.entries()].filter(([,refs])=>refs.length>=1);
-  const stats={checked:0,changed:0,templates:usable.length};
-  if(!usable.length)return stats;
-  const targets=[];
-  for(let ri=0;ri<targetRows.length;ri++){
-    const band=targetRows[ri]._band;if(!band)continue;
-    for(let d=0;d<layout.days;d++){
-      if(!targetRows[ri]._needsTemplate?.[d])continue;
-      const x=layout.left+d*(layout.right-layout.left)/layout.days+2;
-      const y=band.top+2,w=(layout.right-layout.left)/layout.days-4,h=band.height-4;
-      if(w>=5&&h>=5)targets.push({ri,d,x,y,w,h});
-    }
-  }
-  for(let k=0;k<targets.length;k++){
-    const q=targets[k];
-    const sig=signatureFromPixels(pixels,q.x,q.y,q.w,q.h,false);
-    if(sig){
-      let bestLabel='',bestScore=0,second=0;
-      for(const [label,refs] of usable){
-        let score=0;
-        for(const ref of refs)score=Math.max(score,shiftedGlyphSimilarity(sig,ref));
-        if(score>bestScore){second=bestScore;bestScore=score;bestLabel=label;}
-        else if(score>second)second=score;
-      }
-      stats.checked++;
-      if(bestLabel&&bestScore>=0.62&&(bestScore-second)>=0.06&&targetRows[q.ri].cells[q.d]!==bestLabel){
-        targetRows[q.ri].cells[q.d]=bestLabel;stats.changed++;
-      }
-    }
-    if(k%100===99){$ocr('ocrStatus').textContent='全勤務区分を一括画像照合中 '+(k+1)+' / '+targets.length+'…';await new Promise(resolve=>setTimeout(resolve,0));}
-  }
-  return stats;
-}
-function signatureFromPixels(imageData,x,y,w,h,wordBox){
-  const W=imageData.width,H=imageData.height,data=imageData.data;
-  x=Math.max(0,Math.floor(x));y=Math.max(0,Math.floor(y));
-  w=Math.min(W-x,Math.ceil(w));h=Math.min(H-y,Math.ceil(h));
-  if(w<1||h<1)return null;
-  let minX=w,minY=h,maxX=-1,maxY=-1,darkCount=0;
-  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
-    const k=((y+yy)*W+x+xx)*4;
-    if((data[k]+data[k+1]+data[k+2])/3<150){darkCount++;if(xx<minX)minX=xx;if(yy<minY)minY=yy;if(xx>maxX)maxX=xx;if(yy>maxY)maxY=yy;}
-  }
-  // Reject empty cells and residual grid-line noise before comparing glyphs.
-  if(darkCount<9||maxX<minX||maxY<minY)return null;
-  if(!wordBox){
-    const px=Math.max(1,Math.round(w*.07)),py=Math.max(1,Math.round(h*.10));
-    minX+=px;maxX-=px;minY+=py;maxY-=py;
-    if(maxX<minX||maxY<minY)return null;
-  }
-  const gw=maxX-minX+1,gh=maxY-minY+1,scale=Math.min(12/gw,12/gh);
-  const dw=Math.max(1,Math.round(gw*scale)),dh=Math.max(1,Math.round(gh*scale));
-  const out=new Uint8Array(256);
-  for(let yy=0;yy<dh;yy++)for(let xx=0;xx<dw;xx++){
-    const sx=minX+Math.min(gw-1,Math.floor(xx/scale));
-    const sy=minY+Math.min(gh-1,Math.floor(yy/scale));
-    const k=((y+sy)*W+x+sx)*4;
-    if((data[k]+data[k+1]+data[k+2])/3<150){
-      const ox=Math.floor((16-dw)/2)+xx,oy=Math.floor((16-dh)/2)+yy;
-      out[oy*16+ox]=1;
-    }
-  }
-  return out;
-}
-function shiftedGlyphSimilarity(a,b){
-  let best=0;
-  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-    let intersection=0,union=0;
-    for(let y=2;y<14;y++)for(let x=2;x<14;x++){
-      const av=a[y*16+x],xx=x+dx,yy=y+dy;
-      const bv=(xx>=0&&xx<16&&yy>=0&&yy<16)?b[yy*16+xx]:0;
-      if(av||bv)union++;if(av&&bv)intersection++;
-    }
-    if(union)best=Math.max(best,intersection/union);
-  }
-  return best;
-}
-function detectEmployeeCodeAnchors(words,imageHeight){const found=[];for(const w of words){const t=String(w.text||'').normalize('NFKC').replace(/[^0-9]/g,'');if(!/^\d{4,6}$/.test(t)||!w.bbox)continue;const x=(w.bbox.x0+w.bbox.x1)/2,cy=(w.bbox.y0+w.bbox.y1)/2;if(x>image.naturalWidth*.16||cy<imageHeight*.02||cy>imageHeight*.99)continue;found.push({code:t,cy});}found.sort((a,b)=>a.cy-b.cy);const unique=[];for(const a of found){const prev=unique[unique.length-1];if(prev&&Math.abs(a.cy-prev.cy)<10){if(a.code.length>prev.code.length)unique[unique.length-1]=a;}else unique.push(a);}return unique;}
-function hasCellInk(x,y,w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w));c.height=Math.max(1,Math.ceil(h));const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,x,y,w,h,0,0,c.width,c.height);const d=ctx.getImageData(0,0,c.width,c.height).data;let dark=0;for(let yy=2;yy<c.height-2;yy+=2)for(let xx=2;xx<c.width-2;xx+=2){const p=(yy*c.width+xx)*4;if(d[p]<125&&d[p+1]<125&&d[p+2]<125)dark++;}return dark>=3;}
-function selectBetterStaffName(a,b){if(!isPlausibleStaffName(a))return isPlausibleStaffName(b)?b:'';if(!isPlausibleStaffName(b))return a;const score=v=>{const jp=(v.match(/[一-龯々ぁ-んァ-ヶ]/g)||[]).length;const odd=(v.match(/[ヾヿ]/g)||[]).length;return jp*3-Math.max(0,v.length-6)*2-odd*4;};return score(b)>score(a)?b:a;}
-function cleanStaffName(raw){return String(raw||'').normalize('NFKC').replace(/[|丨｜!！［\[\]{}<>:：;；、，,.。・･_＝=~〜「」『』]/g,'').replace(/[0-9０-９]/g,'').replace(/\s+/g,'').trim();}
-function isPlausibleStaffName(name){if(!name)return false;if(/担当者|氏名|スタッフ|社員|役職|コード|\bCD\b/i.test(name))return false;if(/[A-Za-z]/.test(name))return false;const jp=(name.match(/[一-龯々ぁ-んァ-ヶ]/g)||[]).length;return jp>=1&&name.length<=8;}
-function normalizeShiftKey(raw){return String(raw||'').normalize('NFKC').toUpperCase().replace(/[\s|丨!！。、．·_=]/g,'').replace(/[ＯO]/g,'0').replace(/[IL|]/g,'1').replace(/Z/g,'2').replace(/S/g,'5');}
-function isExactShiftCode(raw){const s=normalizeShiftKey(raw);return vocab.some(v=>normalizeShiftKey(v)===s);}
-function normalize(raw){const original=String(raw||'').normalize('NFKC').replace(/[\\s|丨!！。、．·_=]/g,'').trim();const s=normalizeShiftKey(original);if(!s)return '';const exact=vocab.find(v=>normalizeShiftKey(v)===s);if(exact)return exact;let best='',min=Infinity;for(const p of vocab){const d=editDistance(s,normalizeShiftKey(p));if(d<min||(d===min&&p.length<best.length)){min=d;best=p;}}const limit=s.length>=6?2:1;if(min<=limit&&Math.abs(best.length-s.length)<=1)return best;return original;}
-function editDistance(a,b){const prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let left=prev[0];prev[0]=i;for(let j=1;j<=b.length;j++){const up=prev[j];prev[j]=Math.min(prev[j]+1,prev[j-1]+1,left+(a[i-1]===b[j-1]?0:1));left=up;}}return prev[b.length];}
-function render(){const t=$ocr('ocrGrid');t.innerHTML='';const head=document.createElement('tr');['社員コード','役職','氏名',...Array.from({length:rows[0]?.cells.length||31},(_,i)=>(i+1)+'日')].forEach(v=>{const th=document.createElement('th');th.textContent=v;head.append(th)});t.append(head);rows.forEach((r,i)=>{const tr=document.createElement('tr');for(const key of ['employeeCode','role','name']){const td=document.createElement('td');if(key==='name')td.className='name';const inp=document.createElement('input');inp.value=r[key]||'';inp.onchange=()=>{r[key]=inp.value;saveOcrRows();};inp.style.width=key==='name'?'100px':key==='employeeCode'?'62px':'56px';td.append(inp);tr.append(td);}r.cells.forEach((v,j)=>{const td=document.createElement('td'),inp=document.createElement('input');inp.value=v;inp.onchange=()=>{r.cells[j]=inp.value;saveOcrRows();};td.append(inp);tr.append(td)});t.append(tr);});}
-$ocr('ocrXlsx').onclick=()=>{const year=+$ocr('ocrYear').value,month=+$ocr('ocrMonth').value,days=rows[0]?.cells.length||31;const data=Array.from({length:5},()=>[]);data[2][3]=year+'年'+month+'月 画像読み取り';data[4][3]='CD';data[4][4]='役職';data[4][5]='担当者名';for(let d=0;d<days;d++){const dt=new Date(year,month-1,d+1);data[2][9+d]=dt;data[4][9+d]=dt;}rows.forEach((r,i)=>{const rr=5+i;data[rr]=[];data[rr][3]=r.employeeCode||'';data[rr][4]=r.role||'';data[rr][5]=r.name||'';for(let d=0;d<days;d++)data[rr][9+d]=r.cells[d]||'';});const sheet=XLSX.utils.aoa_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sheet,'3）入力用');XLSX.writeFile(wb,'shift_'+year+'_'+String(month).padStart(2,'0')+'_allshift_import.xlsx');};
-
-$ocr('ocrYear').addEventListener('change',loadOcrRows);$ocr('ocrMonth').addEventListener('change',loadOcrRows);loadOcrRows();
-
-$ocr('manualModeBtn').onclick=()=>{ $ocr('manualMode').classList.remove('hidden');$ocr('ocrMode').classList.add('hidden');$ocr('manualModeBtn').className='active';$ocr('ocrModeBtn').className='sub';};$ocr('ocrModeBtn').onclick=()=>{ $ocr('manualMode').classList.add('hidden');$ocr('ocrMode').classList.remove('hidden');$ocr('manualModeBtn').className='sub';$ocr('ocrModeBtn').className='active';};
+const $ocr=id=>document.getElementById(id);let image=null,rows=[],detectedBands=[]; let gridImage=null,gridImageUrl='',gridCells=[],gridVisibleDays=[];
+const grid$=id=>document.getElementById(id);
+function gridDays(){const y=Number(grid$('ocrYear').value),m=Number(grid$('ocrMonth').value);return y>0&&m>=1&&m<=12?new Date(y,m,0).getDate():0;}
+function gridSetStatus(t){grid$('gridStatus').textContent=t;}
+grid$('ocrFile').addEventListener('change',e=>{const f=e.target.files?.[0];if(!f)return;if(gridImageUrl)URL.revokeObjectURL(gridImageUrl);gridImageUrl=URL.createObjectURL(f);const img=new Image();img.onload=()=>{gridImage=img;grid$('gridPreview').src=gridImageUrl;grid$('gridSetup').classList.remove('hidden');grid$('gridX').value=Math.round(img.naturalWidth*.12);grid$('gridY').value=Math.round(img.naturalHeight*.20);grid$('gridW').value=Math.round(img.naturalWidth*.026);grid$('gridH').value=Math.max(8,Math.round(img.naturalHeight*.012));gridSetStatus('画像を読み込みました。最初の勤務セルの位置・幅・高さを指定してください。画像をタップすると開始位置を設定できます。');};img.src=gridImageUrl;});
+grid$('gridPreview').addEventListener('click',e=>{if(!gridImage)return;const r=e.currentTarget.getBoundingClientRect(),sx=gridImage.naturalWidth/r.width,sy=gridImage.naturalHeight/r.height;grid$('gridX').value=Math.round((e.clientX-r.left)*sx);grid$('gridY').value=Math.round((e.clientY-r.top)*sy);});
+function gridCellHasContent(ctx,x,y,w,h){const insetX=Math.max(2,Math.floor(w*.12)),insetY=Math.max(2,Math.floor(h*.16)),xx=x+insetX,yy=y+insetY,ww=Math.max(1,w-insetX*2),hh=Math.max(1,h-insetY*2),d=ctx.getImageData(xx,yy,ww,hh).data;let count=0;for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2];if(r<238||g<238||b<238)count++;}return count>=Math.max(3,ww*hh*.002);}
+function gridRenderDay(){const day=Number(grid$('gridDay').value),items=gridCells.filter(c=>c.day===day),box=grid$('gridStaffList');box.innerHTML='';for(const c of items){const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:10px;border:1px solid #dce2eb;border-radius:9px;padding:8px;';const label=document.createElement('div');label.textContent='スタッフ '+c.staff;label.style.cssText='min-width:92px;font-size:13px;font-weight:650';const canvas=document.createElement('canvas');canvas.width=c.w;canvas.height=c.h;canvas.style.cssText='max-width:100%;height:auto;image-rendering:auto;border:1px solid #e2e5e9';canvas.getContext('2d').drawImage(gridImage,c.x,c.y,c.w,c.h,0,0,c.w,c.h);row.append(label,canvas);box.append(row);}grid$('gridDayStatus').textContent=day+'日・'+items.length+'人分（空白セルも休みとして保持）';}
+grid$('gridBuild').onclick=()=>{if(!gridImage){gridSetStatus('先に画像を選択してください。');return;}const days=gridDays(),rows=Number(grid$('gridRows').value),x=Number(grid$('gridX').value),y=Number(grid$('gridY').value),w=Number(grid$('gridW').value),h=Number(grid$('gridH').value);if(!days||!rows||![x,y,w,h].every(Number.isFinite)||x<0||y<0||w<1||h<1||x+days*w>gridImage.naturalWidth||y+rows*h>gridImage.naturalHeight){gridSetStatus('設定値を確認してください。指定した格子が画像の範囲を超えています。');return;}const c=document.createElement('canvas');c.width=gridImage.naturalWidth;c.height=gridImage.naturalHeight;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(gridImage,0,0);gridCells=[];gridVisibleDays=[];for(let d=0;d<days;d++){let any=false;for(let r=0;r<rows;r++){const cell={day:d+1,staff:r+1,x:x+d*w,y:y+r*h,w,h};gridCells.push(cell);if(gridCellHasContent(ctx,cell.x,cell.y,w,h))any=true;}if(any)gridVisibleDays.push(d+1);}if(!gridVisibleDays.length){gridSetStatus('内容のある日付列を検出できませんでした。セル位置・サイズを調整してください。');return;}grid$('gridDay').innerHTML=gridVisibleDays.map(d=>'<option value="'+d+'">'+d+'日</option>').join('');grid$('gridResults').classList.remove('hidden');grid$('gridDay').value=gridVisibleDays[0];gridRenderDay();gridSetStatus(days+'日分×'+rows+'行の格子を作成しました。完全に空白の日付列だけを表示対象から除外しています。');};
+grid$('gridDay').onchange=gridRenderDay;grid$('gridPrev').onclick=()=>{const i=gridVisibleDays.indexOf(Number(grid$('gridDay').value));if(i>0){grid$('gridDay').value=gridVisibleDays[i-1];gridRenderDay();}};grid$('gridNext').onclick=()=>{const i=gridVisibleDays.indexOf(Number(grid$('gridDay').value));if(i<gridVisibleDays.length-1){grid$('gridDay').value=gridVisibleDays[i+1];gridRenderDay();}};grid$('gridReset').onclick=()=>{if(!gridImage)return;grid$('gridX').value=0;grid$('gridY').value=0;grid$('gridW').value=Math.round(gridImage.naturalWidth/gridDays());grid$('gridH').value=Math.round(gridImage.naturalHeight/Math.max(1,Number(grid$('gridRows').value)));};
 </script></body></html>
