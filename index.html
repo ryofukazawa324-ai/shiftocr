@@ -50,7 +50,7 @@
 <div class="field"><label for="gridDayW">日付1日分の横幅（px）</label><input id="gridDayW" type="number" min="1" value="30"></div>
 </div>
 <p class="hint">青＝氏名・日付を含む全体範囲、緑＝氏名欄、橙＝日付1日分の列です。図形の内側をドラッグして移動、白い丸をドラッグしてサイズ変更できます。スタッフ行の高さは全体の高さ÷スタッフ行数で自動計算します。</p>
-<div class="row"><button id="gridBuild">日付別に切り出す</button><button id="gridReset" class="sub">設定を初期化</button></div>
+<div class="row"><button id="gridSnap" class="sub">画像の罫線を検出して補正</button><button id="gridBuild">日付別に切り出す</button><button id="gridReset" class="sub">設定を初期化</button></div>
 </div>
 <div id="gridStatus" class="status">画像を選択してください。</div>
 </section>
@@ -116,6 +116,28 @@ function gridSetRectValues(kind,v){if(kind==='overall'){grid$('gridX').value=Mat
 for(const kind of Object.keys(gridRects)){const el=grid$(gridRects[kind].el);gridAddHandles(el);let drag=null;el.addEventListener('pointerdown',e=>{if(!gridImage)return;const r=grid$('gridPreview').getBoundingClientRect();drag={px:e.clientX,py:e.clientY,sx:gridImage.naturalWidth/r.width,sy:gridImage.naturalHeight/r.height,...gridRectValues(kind),handle:e.target.dataset.handle||''};el.setPointerCapture(e.pointerId);e.preventDefault();});el.addEventListener('pointermove',e=>{if(!drag)return;const d=drag,dx=(e.clientX-d.px)*d.sx,dy=(e.clientY-d.py)*d.sy,v={x:d.x,y:d.y,w:d.w,h:d.h};if(!d.handle){v.x+=dx;v.y+=dy;}else{if(d.handle.includes('w')){v.x+=dx;v.w-=dx;}if(d.handle.includes('e'))v.w+=dx;if(d.handle.includes('n')){v.y+=dy;v.h-=dy;}if(d.handle.includes('s'))v.h+=dy;}v.w=Math.max(2,v.w);v.h=Math.max(2,v.h);v.x=Math.max(0,Math.min(gridImage.naturalWidth-v.w,v.x));v.y=Math.max(0,Math.min(gridImage.naturalHeight-v.h,v.y));gridSetRectValues(kind,v);});el.addEventListener('pointerup',()=>drag=null);el.addEventListener('pointercancel',()=>drag=null);}
 for(const id of ['gridX','gridY','gridTotalW','gridTotalH','gridNameW','gridDateX','gridDayW','gridRows'])grid$(id).addEventListener('input',gridSyncRects);
 grid$('gridPreview').addEventListener('load',gridSyncRects);
+function gridDetectLines(axis){
+ const c=document.createElement('canvas');c.width=gridImage.naturalWidth;c.height=gridImage.naturalHeight;
+ const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(gridImage,0,0);
+ const W=c.width,H=c.height,data=ctx.getImageData(0,0,W,H).data,span=axis==='v'?H:W,count=axis==='v'?W:H,positions=[];
+ const step=Math.max(1,Math.floor(span/700)),samples=Math.ceil(span/step);
+ for(let p=0;p<count;p++){let dark=0;for(let q=0;q<span;q+=step){const i=axis==='v'?(q*W+p)*4:(p*W+q)*4;if((data[i]+data[i+1]+data[i+2])/3<220)dark++;}
+ if(dark/samples>.28)positions.push(p);}
+ const merged=[];for(const p of positions){if(merged.length&&p-merged[merged.length-1].end<=3){const a=merged[merged.length-1];a.end=p;a.pos=Math.round((a.pos*a.n+p)/(a.n+1));a.n++;}else merged.push({pos:p,end:p,n:1});}
+ return merged.map(v=>v.pos);
+}
+function gridNearest(lines,value,maxDist=24){let best=value,dist=maxDist+1;for(const p of lines){const d=Math.abs(p-value);if(d<dist){dist=d;best=p;}}return best;}
+grid$('gridSnap').onclick=()=>{
+ if(!gridImage){gridSetStatus('先に画像を選択してください。');return;}
+ gridSetStatus('画像の縦線・横線を解析しています…');
+ const vertical=gridDetectLines('v'),horizontal=gridDetectLines('h');
+ if(vertical.length<2||horizontal.length<2){gridSetStatus('罫線を十分に検出できませんでした。画像のコントラストを確認してください。');return;}
+ const x=+grid$('gridX').value,y=+grid$('gridY').value,tw=+grid$('gridTotalW').value,th=+grid$('gridTotalH').value,dx=+grid$('gridDateX').value,dw=+grid$('gridDayW').value;
+ const left=gridNearest(vertical,x),right=gridNearest(vertical,x+tw),top=gridNearest(horizontal,y),bottom=gridNearest(horizontal,y+th),nameEdge=gridNearest(vertical,x+(+grid$('gridNameW').value)),dateLeft=gridNearest(vertical,dx),dateRight=gridNearest(vertical,dx+dw);
+ grid$('gridX').value=left;grid$('gridY').value=top;grid$('gridTotalW').value=Math.max(1,right-left);grid$('gridTotalH').value=Math.max(1,bottom-top);grid$('gridNameW').value=Math.max(1,nameEdge-left);grid$('gridDateX').value=dateLeft;grid$('gridDayW').value=Math.max(1,dateRight-dateLeft);
+ gridSyncRects();gridSetStatus('縦線'+vertical.length+'本・横線'+horizontal.length+'本を検出し、近い罫線に図形を合わせました。必要なら微調整してください。');
+};
+
 function gridCellHasContent(ctx,x,y,w,h){const ix=Math.max(2,Math.floor(w*.12)),iy=Math.max(2,Math.floor(h*.16)),xx=x+ix,yy=y+iy,ww=Math.max(1,w-ix*2),hh=Math.max(1,h-iy*2),d=ctx.getImageData(xx,yy,ww,hh).data;let count=0;for(let i=0;i<d.length;i+=4)if(d[i]<238||d[i+1]<238||d[i+2]<238)count++;return count>=Math.max(3,ww*hh*.002);}
 function gridRenderDay(){const day=Number(grid$('gridDay').value),items=gridCells.filter(c=>c.day===day),box=grid$('gridStaffList');box.innerHTML='';for(const c of items){const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:10px;border:1px solid #dce2eb;border-radius:9px;padding:8px;';const label=document.createElement('div');label.textContent='スタッフ '+c.staff;label.style.cssText='min-width:92px;font-size:13px;font-weight:650';const nameCanvas=document.createElement('canvas');nameCanvas.width=c.nameW;nameCanvas.height=c.h;nameCanvas.style.cssText='max-width:30%;height:auto;border:1px solid #e2e5e9';nameCanvas.getContext('2d').drawImage(gridImage,c.nameX,c.y,c.nameW,c.h,0,0,c.nameW,c.h);const canvas=document.createElement('canvas');canvas.width=c.w;canvas.height=c.h;canvas.style.cssText='max-width:100%;height:auto;border:1px solid #e2e5e9';canvas.getContext('2d').drawImage(gridImage,c.x,c.y,c.w,c.h,0,0,c.w,c.h);row.append(nameCanvas,canvas);box.append(row);}grid$('gridDayStatus').textContent=day+'日・'+items.length+'人分（氏名欄と勤務欄を個別に切り出し）';}
 grid$('gridBuild').onclick=()=>{if(!gridImage){gridSetStatus('先に画像を選択してください。');return;}const days=gridDays(),rows=Number(grid$('gridRows').value),x=+grid$('gridX').value,y=+grid$('gridY').value,tw=+grid$('gridTotalW').value,th=+grid$('gridTotalH').value,nw=+grid$('gridNameW').value,dx=+grid$('gridDateX').value,dw=+grid$('gridDayW').value,rh=th/rows;if(!days||!rows||![x,y,tw,th,nw,dx,dw].every(Number.isFinite)||x<0||y<0||tw<1||th<1||nw<1||dx<0||dw<1||x+tw>gridImage.naturalWidth||y+th>gridImage.naturalHeight||x+nw>gridImage.naturalWidth||dx+days*dw>gridImage.naturalWidth||Math.abs(dx-(x+nw))>tw){gridSetStatus('設定値を確認してください。全体範囲・氏名欄・日付列が画像内に収まるよう調整してください。');return;}const c=document.createElement('canvas');c.width=gridImage.naturalWidth;c.height=gridImage.naturalHeight;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(gridImage,0,0);gridCells=[];gridVisibleDays=[];for(let d=0;d<days;d++){let any=false;for(let r=0;r<rows;r++){const cell={day:d+1,staff:r+1,x:dx+d*dw,y:y+r*rh,w:dw,h:rh,nameX:x,nameW:nw};gridCells.push(cell);if(gridCellHasContent(ctx,cell.x,cell.y,dw,rh))any=true;}if(any)gridVisibleDays.push(d+1);}if(!gridVisibleDays.length){gridSetStatus('内容のある日付列を検出できませんでした。位置・サイズを調整してください。');return;}grid$('gridDay').innerHTML=gridVisibleDays.map(d=>'<option value="'+d+'">'+d+'日</option>').join('');grid$('gridResults').classList.remove('hidden');grid$('gridDay').value=gridVisibleDays[0];gridRenderDay();gridSetStatus(rows+'人分の氏名欄と、'+days+'日分の日付列を切り出しました。');};
