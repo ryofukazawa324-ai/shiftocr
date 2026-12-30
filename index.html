@@ -82,7 +82,7 @@ function loadQueuedOcrImage(index){
   const reader=new FileReader();
   reader.onerror=()=>{$ocr('ocrStatus').textContent='画像ファイルを読み込めませんでした。別の画像形式（JPGまたはPNG）で保存して再選択してください。';ocrQueueRunning=false;$ocr('ocrRun').disabled=false;};
   reader.onload=()=>{const nextImage=new Image();
-    nextImage.onload=()=>{image=nextImage;$ocr('ocrPreview').src=reader.result;$ocr('ocrPreview').classList.remove('hidden');const days=new Date(+$ocr('ocrYear').value,+$ocr('ocrMonth').value,0).getDate();detectedBands=detectHorizontalBands(detectTableGeometry(days));$ocr('ocrAppend').checked=index>0||$ocr('ocrAppend').checked;$ocr('ocrRun').disabled=false;$ocr('ocrStatus').textContent='画像 '+(index+1)+' / '+ocrFileQueue.length+' を読み込みました：'+f.name+'（'+image.naturalWidth+' × '+image.naturalHeight+' px）。'+(index===0?'今回の画像セットは既存データを置き換えます。':'前の画像の結果に追加します。')+' 読み取り開始を押してください。';};
+    nextImage.onload=()=>{image=nextImage;$ocr('ocrPreview').src=reader.result;$ocr('ocrPreview').classList.remove('hidden');const days=new Date(+$ocr('ocrYear').value,+$ocr('ocrMonth').value,0).getDate();detectedBands=detectHorizontalBands(detectTableGeometry(days));$ocr('ocrAppend').checked=index>0||$ocr('ocrAppend').checked;$ocr('ocrRun').disabled=false;$ocr('ocrStatus').textContent='画像 '+(index+1)+' / '+ocrFileQueue.length+' を読み込みました：'+f.name+'（'+image.naturalWidth+' × '+image.naturalHeight+' px）。'+(index===0?'今回の画像セットは既存データを置き換えます。':'前の画像の結果に追加します。')+(ocrQueueRunning?'。続けて読み取りを開始します。':'。読み取り開始を押してください。');if(ocrQueueRunning)$ocr('ocrRun').click();};
     nextImage.onerror=()=>{$ocr('ocrStatus').textContent='画像を表示できませんでした。JPGまたはPNG形式に変換して再選択してください。';ocrQueueRunning=false;$ocr('ocrRun').disabled=false;};
     nextImage.src=reader.result;
   };
@@ -140,7 +140,7 @@ function detectTableGeometry(days){
   return {top,rh,n:rowBands.length||Math.max(1,Math.floor((height-top)/rh)),left:left+1,right:right-1,nl:nameLeft,nr:nameRight,codeLeft:0,codeRight,rowBands,dayCount:days,dayBoundaries};
 }
 function detectHorizontalBands(layout){return layout?.rowBands||[];}
-$ocr('ocrRun').onclick=async()=>{if(ocrProcessing)return;if(!image){$ocr('ocrStatus').textContent='画像を選択してください。';return}ocrProcessing=true;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='読み取り処理を開始しています…';let worker;const processStarted=performance.now();try{
+$ocr('ocrRun').onclick=async()=>{if(ocrProcessing)return;if(!image){$ocr('ocrStatus').textContent='画像を選択してください。';return}if(ocrFileQueue.length>1&&ocrQueueIndex===0)ocrQueueRunning=true;ocrProcessing=true;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='読み取り処理を開始しています…';let worker;const processStarted=performance.now();try{
 if(!window.Tesseract)throw new Error('OCRエンジンを読み込めません。ネット接続またはCDNへのアクセスを確認してください。');
 await dictionaryReady;const previousRows=$ocr('ocrAppend').checked?JSON.parse(JSON.stringify(rows)):[];const year=+$ocr('ocrYear').value,month=+$ocr('ocrMonth').value;if(!year||month<1||month>12)throw new Error('年月を正しく指定してください。');const days=new Date(year,month,0).getDate();const layout=detectTableGeometry(days);const {top,rh,n,left,right,nl,nr,codeRight,dayBoundaries}=layout;
 if(!(rh>0&&n>0&&right>left&&nr>nl))throw new Error('画像内の表範囲を検出できません。横罫線・縦罫線が含まれるように切り取ってください。');
