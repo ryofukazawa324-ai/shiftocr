@@ -142,7 +142,7 @@ function detectTableGeometry(days){
 function detectHorizontalBands(layout){return layout?.rowBands||[];}
 $ocr('ocrRun').onclick=async()=>{if(ocrProcessing)return;if(!image){$ocr('ocrStatus').textContent='画像を選択してください。';return}ocrProcessing=true;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='読み取り処理を開始しています…';let worker;const processStarted=performance.now();try{
 if(!window.Tesseract)throw new Error('OCRエンジンを読み込めません。ネット接続またはCDNへのアクセスを確認してください。');
-await dictionaryReady;const previousRows=$ocr('ocrAppend').checked?JSON.parse(JSON.stringify(rows)):[];const year=+$ocr('ocrYear').value,month=+$ocr('ocrMonth').value;if(!year||month<1||month>12)throw new Error('年月を正しく指定してください。');const days=new Date(year,month,0).getDate();const layout=detectTableGeometry(days);const {top,rh,n,left,right,nl,nr,dayBoundaries}=layout;
+await dictionaryReady;const previousRows=$ocr('ocrAppend').checked?JSON.parse(JSON.stringify(rows)):[];const year=+$ocr('ocrYear').value,month=+$ocr('ocrMonth').value;if(!year||month<1||month>12)throw new Error('年月を正しく指定してください。');const days=new Date(year,month,0).getDate();const layout=detectTableGeometry(days);const {top,rh,n,left,right,nl,nr,codeRight,dayBoundaries}=layout;
 if(!(rh>0&&n>0&&right>left&&nr>nl))throw new Error('画像内の表範囲を検出できません。横罫線・縦罫線が含まれるように切り取ってください。');
 $ocr('ocrStatus').textContent='OCRエンジンを準備しています…（初回は時間がかかります）';
 worker=await Tesseract.createWorker('jpn+eng',1,{logger:m=>{if(m.status)$ocr('ocrStatus').textContent='画像全体を解析中：'+m.status+' '+Math.round((m.progress||0)*100)+'%';}});
@@ -159,7 +159,7 @@ const medianRowHeight=detectedHeights.length?detectedHeights[Math.floor(detected
 const scanBands=codeAnchors.length?codeAnchors.map(a=>({top:a.cy-medianRowHeight*.52,height:medianRowHeight*1.04,employeeCode:a.code})):fallbackBands;
 const buckets=scanBands.map(()=>Array.from({length:days},()=>[]));
 const nameBuckets=scanBands.map(()=>[]),roleBuckets=scanBands.map(()=>[]);
-for(const word of words){const text=(word.text||'').trim();if(!text)continue;const b=word.bbox;if(!b)continue;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri<0)continue;if(cx>=nl&&cx<nr){nameBuckets[ri].push({x:cx,text});continue;}if(cx>=Math.round(image.naturalWidth*.012)&&cx<nl){roleBuckets[ri].push(text);continue;}if(cx>=left&&cx<right){let di=-1;for(let d=0;d<days;d++){const x0=dayBoundaries[d],x1=dayBoundaries[d+1];if(cx>=x0&&cx<x1){di=d;break;}}if(di>=0)buckets[ri][di].push({text,confidence:word.confidence??0});}}
+for(const word of words){const text=(word.text||'').trim();if(!text)continue;const b=word.bbox;if(!b)continue;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;const ri=scanBands.findIndex(band=>cy>=band.top&&cy<band.top+band.height);if(ri<0)continue;if(cx>=nl&&cx<nr){nameBuckets[ri].push({x:cx,text});continue;}if(cx>=codeRight&&cx<nl){roleBuckets[ri].push(text);continue;}if(cx>=left&&cx<right){let di=-1;for(let d=0;d<days;d++){const x0=dayBoundaries[d],x1=dayBoundaries[d+1];if(cx>=x0&&cx<x1){di=d;break;}}if(di>=0)buckets[ri][di].push({text,confidence:word.confidence??0});}}
 const primaryNames=nameBuckets.map(bucket=>cleanStaffName(bucket.sort((a,b)=>a.x-b.x).map(v=>v.text).join('')));
 const needsNamePass=primaryNames.some(name=>!isPlausibleStaffName(name));
 const extraNameBuckets=scanBands.map(()=>[]);
