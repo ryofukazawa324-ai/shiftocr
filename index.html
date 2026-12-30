@@ -143,7 +143,7 @@ function bindCropLine(id,which){
 }
 bindCropLine('ocrCropTopLine','top');bindCropLine('ocrCropBottomLine','bottom');
 $ocr('ocrCropPrev').onclick=()=>showCropImage(Math.max(0,ocrCropEditingIndex-1));
-$ocr('ocrCropNext').onclick=()=>{if(ocrCropEditingIndex<ocrFileQueue.length-1)showCropImage(ocrCropEditingIndex+1);else{$ocr('ocrStatus').textContent='全 '+ocrFileQueue.length+' 枚の切り取り位置を確定しました。読み取り開始ボタンが有効になりました。';$ocr('ocrRun').disabled=false;}};
+$ocr('ocrCropNext').onclick=()=>{if(ocrCropEditingIndex<ocrFileQueue.length-1){showCropImage(ocrCropEditingIndex+1);}else{$ocr('ocrStatus').textContent='切り取り位置を確定しました。OCR処理を開始します…';$ocr('ocrRun').disabled=false;$ocr('ocrRun').click();}};
 $ocr('ocrRun').onclick=async()=>{if(ocrProcessing)return;if(ocrFileQueue.length&&!ocrQueueRunning&&ocrQueueIndex===0){ocrQueueRunning=true;ocrBatchStats=[];$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='切り取り範囲を反映して画像を準備しています…';loadQueuedOcrImage(0);return}if(!image){$ocr('ocrStatus').textContent='画像を選択してください。';return}ocrProcessing=true;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='読み取り処理を開始しています…';let worker;const processStarted=performance.now();try{
 if(!window.Tesseract)throw new Error('OCRエンジンを読み込めません。ネット接続またはCDNへのアクセスを確認してください。');
 await dictionaryReady;const previousRows=$ocr('ocrAppend').checked?JSON.parse(JSON.stringify(rows)):[];const year=+$ocr('ocrYear').value,month=+$ocr('ocrMonth').value;if(!year||month<1||month>12)throw new Error('年月を正しく指定してください。');const days=new Date(year,month,0).getDate();const layout=detectTableGeometry(days);const {top,rh,n,left,right,nl,nr,codeRight,dayBoundaries}=layout;
