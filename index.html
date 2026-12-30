@@ -26,7 +26,7 @@
 <div id="calendarView" class="hidden"><h2>月間カレンダー</h2><div id="calendar" class="calendar"></div></div>
 </section>
 <section class="panel"><h2>データのバックアップ</h2><div class="toolbar"><button id="export" class="sub">バックアップを書き出す</button><div class="field"><label for="importFile">バックアップファイルを読み込む</label><input id="importFile" type="file" accept="application/json"></div></div><p class="footer">データはこのブラウザ内（この端末）に保存されます。ブラウザのデータ消去や別端末への移行に備えて、定期的にバックアップを書き出してください。</p></section>
-</div><div id="ocrMode" class="hidden"><section class="panel"><h2>1. 年月と画像ブロックを指定</h2><div class="row"><div class="field"><label for="ocrFile">切り取ったブロック画像（PNG / JPG）</label><input id="ocrFile" type="file" accept="image/png,image/jpeg,image/webp" multiple></div><div class="field"><label for="ocrYear">年</label><input id="ocrYear" type="number" min="2000" max="2100"></div><div class="field"><label for="ocrMonth">月</label><input id="ocrMonth" type="number" min="1" max="12"></div></div><p class="hint">複数のブロック画像をまとめて選択できます。新しく選択した画像セットは既存結果を置き換え、セット内の2枚目以降は自動的に前の結果へ追加・統合します。既存データに別途追加したい場合だけチェックを入れてください。社員コードまたは氏名を手掛かりに同じスタッフの行をまとめます。画像データは外部サーバーへ送信せず、このページ内で処理します（OCRエンジンの初回読み込みにはインターネット接続が必要です）。</p><label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="ocrAppend" type="checkbox" checked style="min-width:auto">既存結果に追加・同じスタッフの勤務日を統合する</label><img id="ocrPreview" class="preview hidden" alt="選択したシフト表"><div id="ocrStatus" class="status">画像を選択してください。</div><div class="row" style="margin-top:12px"><button id="ocrRun" disabled>読み取り開始</button></div></section>
+</div><div id="ocrMode" class="hidden"><section class="panel"><h2>1. 年月と画像ブロックを指定</h2><div class="row"><div class="field"><label for="ocrFile">切り取ったブロック画像（PNG / JPG）</label><input id="ocrFile" type="file" accept="image/png,image/jpeg,image/webp" multiple></div><div class="field"><label for="ocrYear">年</label><input id="ocrYear" type="number" min="2000" max="2100"></div><div class="field"><label for="ocrMonth">月</label><input id="ocrMonth" type="number" min="1" max="12"></div></div><p class="hint">複数のブロック画像をまとめて選択できます。新しく選択した画像セットは既存結果を置き換え、セット内の2枚目以降は自動的に前の結果へ追加・統合します。既存データに別途追加したい場合だけチェックを入れてください。社員コードまたは氏名を手掛かりに同じスタッフの行をまとめます。画像データは外部サーバーへ送信せず、このページ内で処理します（OCRエンジンの初回読み込みにはインターネット接続が必要です）。</p><label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="ocrAppend" type="checkbox" checked style="min-width:auto">既存結果に追加・同じスタッフの勤務日を統合する</label><div id="ocrCropPanel" class="hidden" style="margin-top:12px"><div class="hint">青い線を上下にドラッグして、読み取る範囲を指定してください。画像ごとに設定できます。</div><div id="ocrCropStage" style="position:relative;display:inline-block;max-width:100%;line-height:0;touch-action:pan-y"><img id="ocrPreview" class="preview" alt="切り取り範囲の指定" style="display:block;max-height:520px"><div id="ocrCropTopLine" style="position:absolute;left:0;right:0;height:5px;background:#087cff;box-shadow:0 0 0 2px #fff;touch-action:none;cursor:ns-resize;z-index:3"></div><div id="ocrCropBottomLine" style="position:absolute;left:0;right:0;height:5px;background:#087cff;box-shadow:0 0 0 2px #fff;touch-action:none;cursor:ns-resize;z-index:3"></div><div id="ocrCropShade" style="position:absolute;left:0;right:0;top:0;bottom:0;background:linear-gradient(to bottom,rgba(0,0,0,.28) 0%,rgba(0,0,0,.28) var(--crop-top),transparent var(--crop-top),transparent var(--crop-bottom),rgba(0,0,0,.28) var(--crop-bottom),rgba(0,0,0,.28) 100%);pointer-events:none"></div></div><div id="ocrCropNav" class="row" style="margin-top:8px"><button id="ocrCropPrev" class="sub" type="button">前の画像</button><span id="ocrCropCounter" class="hint"></span><button id="ocrCropNext" class="sub" type="button">次の画像</button></div></div><div id="ocrStatus" class="status">画像を選択してください。</div><div class="row" style="margin-top:12px"><button id="ocrRun" disabled>読み取り開始</button></div></section>
 <section class="panel hidden" id="ocrResults"><div class="row" style="justify-content:space-between"><h2>3. 読み取り結果</h2><button id="ocrXlsx">Excelをダウンロード</button></div><p class="hint">社員コードを内部的な行識別に使い、氏名・勤務区分を同じ行に対応付けます。社員コード自体はExcelには出力しません。</p><div class="tablewrap"><table id="ocrGrid"></table></div></section>
 </div></main>
 <script>
@@ -75,20 +75,30 @@ $('ocrModeBtn').addEventListener('click',()=>switchAppMode('ocr'));
 const ocrNow=new Date(); const ocrLast=JSON.parse(localStorage.getItem('shiftocr-ocr-last-period')||'null')||{}; document.getElementById('ocrYear').value=ocrLast.year||ocrNow.getFullYear(); document.getElementById('ocrMonth').value=ocrLast.month||ocrNow.getMonth()+1;
 
 const $ocr=id=>document.getElementById(id);let image=null,rows=[],detectedBands=[]; const OCR_STORE='shiftocr-ocr-results-v1'; function ocrKey(){return $ocr('ocrYear').value+'-'+String($ocr('ocrMonth').value).padStart(2,'0')} function saveOcrRows(){localStorage.setItem(OCR_STORE,JSON.stringify({...JSON.parse(localStorage.getItem(OCR_STORE)||'{}'),[ocrKey()]:rows}));localStorage.setItem('shiftocr-ocr-last-period',JSON.stringify({year:Number($ocr('ocrYear').value),month:Number($ocr('ocrMonth').value)}));} function loadOcrRows(){const all=JSON.parse(localStorage.getItem(OCR_STORE)||'{}');rows=all[ocrKey()]||[];if(rows.length){render();$ocr('ocrResults').classList.remove('hidden');$ocr('ocrStatus').textContent='保存済みOCRデータを表示中：'+rows.length+'行';}else{$ocr('ocrResults').classList.add('hidden');$ocr('ocrStatus').textContent='この年月のOCRデータはありません。画像を選択してください。';}}let vocab=[];const dictionaryReady=fetch('./shift_patterns.json').then(r=>{if(!r.ok)throw new Error('勤務区分辞書を読み込めません');return r.json();}).then(v=>{vocab=v.map(String);$ocr('ocrStatus').textContent='勤務区分辞書 '+vocab.length+' 件を読み込みました。画像を選択してください。';}).catch(e=>{$ocr('ocrStatus').textContent=e.message+'。ページを再読み込みしてください。';});
-let ocrFileQueue=[],ocrQueueIndex=0,ocrQueueRunning=false,ocrProcessing=false,ocrBatchStats=[];
+let ocrFileQueue=[],ocrQueueIndex=0,ocrQueueRunning=false,ocrProcessing=false,ocrBatchStats=[],ocrCropRanges=[],ocrCropEditingIndex=0,ocrCropDrag=null;
+function cropRangeFor(index){return ocrCropRanges[index]||(ocrCropRanges[index]={top:0,bottom:1});}
+function updateCropLines(){
+  const range=cropRangeFor(ocrCropEditingIndex),img=$ocr('ocrPreview'),stage=$ocr('ocrCropStage');
+  if(!img||!img.clientHeight)return;
+  const h=img.clientHeight,top=range.top*h,bottom=range.bottom*h;
+  $ocr('ocrCropTopLine').style.top=(top-2)+'px';$ocr('ocrCropBottomLine').style.top=(bottom-3)+'px';
+  $ocr('ocrCropShade').style.setProperty('--crop-top',(range.top*100)+'%');$ocr('ocrCropShade').style.setProperty('--crop-bottom',(range.bottom*100)+'%');
+  $ocr('ocrCropCounter').textContent=(ocrCropEditingIndex+1)+' / '+ocrFileQueue.length+' 枚目';
+  $ocr('ocrCropPrev').disabled=ocrCropEditingIndex===0;$ocr('ocrCropNext').textContent=ocrCropEditingIndex===ocrFileQueue.length-1?'位置を確定':'次の画像';
+}
+function showCropImage(index){
+  ocrCropEditingIndex=index;const f=ocrFileQueue[index];if(!f)return;
+  const reader=new FileReader();reader.onload=()=>{$ocr('ocrPreview').onload=()=>updateCropLines();$ocr('ocrPreview').src=reader.result;$ocr('ocrCropPanel').classList.remove('hidden');updateCropLines();$ocr('ocrStatus').textContent='画像 '+(index+1)+' の青い線を調整してください。';};reader.onerror=()=>{$ocr('ocrStatus').textContent='画像ファイルを読み込めませんでした：'+f.name;};reader.readAsDataURL(f);
+}
 function loadQueuedOcrImage(index){
   const f=ocrFileQueue[index];if(!f)return;
-  $ocr('ocrStatus').textContent='画像 '+(index+1)+' / '+ocrFileQueue.length+' を読み込み中：'+f.name;
-  const reader=new FileReader();
-  reader.onerror=()=>{$ocr('ocrStatus').textContent='画像ファイルを読み込めませんでした。別の画像形式（JPGまたはPNG）で保存して再選択してください。';ocrQueueRunning=false;$ocr('ocrRun').disabled=false;};
-  reader.onload=()=>{const nextImage=new Image();
-    nextImage.onload=()=>{image=nextImage;$ocr('ocrPreview').src=reader.result;$ocr('ocrPreview').classList.remove('hidden');const days=new Date(+$ocr('ocrYear').value,+$ocr('ocrMonth').value,0).getDate();detectedBands=detectHorizontalBands(detectTableGeometry(days));$ocr('ocrAppend').checked=index>0||$ocr('ocrAppend').checked;$ocr('ocrRun').disabled=false;$ocr('ocrStatus').textContent='画像 '+(index+1)+' / '+ocrFileQueue.length+' を読み込みました：'+f.name+'（'+image.naturalWidth+' × '+image.naturalHeight+' px）。'+(index===0?'今回の画像セットは既存データを置き換えます。':'前の画像の結果に追加します。')+(ocrQueueRunning?'。続けて読み取りを開始します。':'。読み取り開始を押してください。');if(ocrQueueRunning)$ocr('ocrRun').click();};
-    nextImage.onerror=()=>{$ocr('ocrStatus').textContent='画像を表示できませんでした。JPGまたはPNG形式に変換して再選択してください。';ocrQueueRunning=false;$ocr('ocrRun').disabled=false;};
-    nextImage.src=reader.result;
-  };
+  const range=cropRangeFor(index),reader=new FileReader();
+  $ocr('ocrStatus').textContent='画像 '+(index+1)+' / '+ocrFileQueue.length+' を切り取り中：'+f.name;
+  reader.onerror=()=>{$ocr('ocrStatus').textContent='画像を読み込めませんでした：'+f.name;ocrQueueRunning=false;$ocr('ocrRun').disabled=false;};
+  reader.onload=()=>{const source=new Image();source.onload=()=>{const top=Math.round(source.naturalHeight*range.top),bottom=Math.round(source.naturalHeight*range.bottom),height=Math.max(1,bottom-top),c=document.createElement('canvas');c.width=source.naturalWidth;c.height=height;c.getContext('2d').drawImage(source,0,top,source.naturalWidth,height,0,0,c.width,c.height);const cropped=new Image();cropped.onload=()=>{image=cropped;$ocr('ocrPreview').src=c.toDataURL('image/png');$ocr('ocrRun').disabled=false;$ocr('ocrStatus').textContent='画像 '+(index+1)+' / '+ocrFileQueue.length+' を切り取りました（'+image.naturalWidth+' × '+image.naturalHeight+' px）。';if(ocrQueueRunning)$ocr('ocrRun').click();};cropped.src=c.toDataURL('image/png');};source.src=reader.result;};
   reader.readAsDataURL(f);
 }
-$ocr('ocrFile').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);if(!files.length){image=null;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='画像を選択してください。';return;}ocrFileQueue=files;ocrQueueIndex=0;ocrQueueRunning=false;ocrBatchStats=[];$ocr('ocrAppend').checked=false;$ocr('ocrRun').disabled=true;loadQueuedOcrImage(0);});
+$ocr('ocrFile').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);if(!files.length){image=null;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='画像を選択してください。';return;}ocrFileQueue=files;ocrQueueIndex=0;ocrQueueRunning=false;ocrBatchStats=[];ocrCropRanges=files.map(()=>({top:0,bottom:1}));$ocr('ocrAppend').checked=false;$ocr('ocrRun').disabled=true;showCropImage(0);});
 function cropCanvas(x,y,w,h,scale=3){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingEnabled=true;ctx.drawImage(image,x,y,w,h,0,0,c.width,c.height);return c;}
 async function recognize(canvas,worker){const r=await worker.recognize(canvas);return (r.data.text||'').replace(/[\\r\\n\\t]/g,' ').trim();}
 function detectTableGeometry(days){
@@ -140,6 +150,15 @@ function detectTableGeometry(days){
   return {top,rh,n:rowBands.length||Math.max(1,Math.floor((height-top)/rh)),left:left+1,right:right-1,nl:nameLeft,nr:nameRight,codeLeft:0,codeRight,rowBands,dayCount:days,dayBoundaries};
 }
 function detectHorizontalBands(layout){return layout?.rowBands||[];}
+function bindCropLine(id,which){
+  const line=$ocr(id);
+  line.addEventListener('pointerdown',e=>{ocrCropDrag={which,pointerId:e.pointerId};line.setPointerCapture(e.pointerId);e.preventDefault();});
+  line.addEventListener('pointermove',e=>{if(!ocrCropDrag||ocrCropDrag.which!==which)return;const rect=$ocr('ocrPreview').getBoundingClientRect(),v=Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height)),range=cropRangeFor(ocrCropEditingIndex);if(which==='top')range.top=Math.min(v,range.bottom-.08);else range.bottom=Math.max(v,range.top+.08);updateCropLines();});
+  const stop=()=>{ocrCropDrag=null;};line.addEventListener('pointerup',stop);line.addEventListener('pointercancel',stop);
+}
+bindCropLine('ocrCropTopLine','top');bindCropLine('ocrCropBottomLine','bottom');
+$ocr('ocrCropPrev').onclick=()=>showCropImage(Math.max(0,ocrCropEditingIndex-1));
+$ocr('ocrCropNext').onclick=()=>{if(ocrCropEditingIndex<ocrFileQueue.length-1)showCropImage(ocrCropEditingIndex+1);else{$ocr('ocrStatus').textContent='全 '+ocrFileQueue.length+' 枚の切り取り位置を確定しました。読み取り開始を押してください。';}};
 $ocr('ocrRun').onclick=async()=>{if(ocrProcessing)return;if(!image){$ocr('ocrStatus').textContent='画像を選択してください。';return}if(ocrFileQueue.length>1&&ocrQueueIndex===0)ocrQueueRunning=true;ocrProcessing=true;$ocr('ocrRun').disabled=true;$ocr('ocrStatus').textContent='読み取り処理を開始しています…';let worker;const processStarted=performance.now();try{
 if(!window.Tesseract)throw new Error('OCRエンジンを読み込めません。ネット接続またはCDNへのアクセスを確認してください。');
 await dictionaryReady;const previousRows=$ocr('ocrAppend').checked?JSON.parse(JSON.stringify(rows)):[];const year=+$ocr('ocrYear').value,month=+$ocr('ocrMonth').value;if(!year||month<1||month>12)throw new Error('年月を正しく指定してください。');const days=new Date(year,month,0).getDate();const layout=detectTableGeometry(days);const {top,rh,n,left,right,nl,nr,codeRight,dayBoundaries}=layout;
