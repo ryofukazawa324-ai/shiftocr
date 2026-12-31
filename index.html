@@ -126,7 +126,19 @@ for(const kind of ['name','date']){
   if(!gridDrag||e.pointerId!==gridDrag.pointerId||gridDrag.kind!==kind)return;
   const d=gridDrag,dx=(e.clientX-d.px)*d.sx,dy=(e.clientY-d.py)*d.sy,v={x:d.x,y:d.y,w:d.w,h:d.h};
   if(!d.handle){v.x+=dx;if(kind==='name')v.y+=dy;}
-  else{if(d.handle.includes('w')){v.x+=dx;v.w-=dx;}if(d.handle.includes('e'))v.w+=dx;if(kind==='name'&&d.handle.includes('n')){v.y+=dy;v.h-=dy;}if(kind==='name'&&d.handle.includes('s'))v.h+=dy;}
+  else if(kind==='name'){
+   const ratio=d.w/Math.max(1,d.h),sx=d.handle.includes('w')?-1:d.handle.includes('e')?1:0,sy=d.handle.includes('n')?-1:d.handle.includes('s')?1:0;
+   if(sx||sy){const dw=sx?dx*sx:dy*ratio*sy;const nextW=Math.max(2,d.w+dw),nextH=nextW/ratio;
+    if(d.handle.includes('w'))v.x=d.x+d.w-nextW;
+    if(d.handle.includes('n'))v.y=d.y+d.h-nextH;
+    v.w=nextW;v.h=nextH;
+   }
+  }else{
+   const ratio=d.w/Math.max(1,d.h),dw=d.handle.includes('w')?-dx:dx,nextW=Math.max(2,d.w+dw),nextH=nextW/ratio;
+   if(d.handle.includes('w'))v.x=d.x+d.w-nextW;
+   v.w=nextW;v.h=nextH;grid$('gridNameH').value=Math.round(nextH);
+   const nameY=+grid$('gridNameY').value;v.y=nameY;
+  }
   v.w=Math.max(2,v.w);v.h=Math.max(2,v.h);v.x=Math.max(0,Math.min(gridImage.naturalWidth-v.w,v.x));v.y=Math.max(0,Math.min(gridImage.naturalHeight-v.h,v.y));
   const p=kind==='name'?'gridName':'gridDate';grid$(p+'X').value=Math.round(v.x);grid$(p+'Y').value=Math.round(v.y);grid$(p+'W').value=Math.round(v.w);if(kind==='name')grid$('gridNameH').value=Math.round(v.h);gridSyncRects();e.preventDefault();
  });
