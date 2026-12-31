@@ -138,20 +138,28 @@ grid$('gridPreview').addEventListener('load',gridSyncRects);
 function gridDetectLines(axis){const c=document.createElement('canvas');c.width=gridImage.naturalWidth;c.height=gridImage.naturalHeight;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(gridImage,0,0);const W=c.width,H=c.height,data=ctx.getImageData(0,0,W,H).data,span=axis==='v'?H:W,count=axis==='v'?W:H,positions=[],step=Math.max(1,Math.floor(span/700)),samples=Math.ceil(span/step);for(let p=0;p<count;p++){let dark=0;for(let q=0;q<span;q+=step){const i=axis==='v'?(q*W+p)*4:(p*W+q)*4;if((data[i]+data[i+1]+data[i+2])/3<220)dark++;}if(dark/samples>.28)positions.push(p);}const merged=[];for(const p of positions){if(merged.length&&p-merged[merged.length-1].end<=3){const a=merged[merged.length-1];a.end=p;a.pos=Math.round((a.pos*a.n+p)/(a.n+1));a.n++;}else merged.push({pos:p,end:p,n:1});}return merged.map(v=>v.pos);}
 function gridNearest(lines,value,maxDist=24){let best=value,dist=maxDist+1;for(const p of lines){const d=Math.abs(p-value);if(d<dist){dist=d;best=p;}}return best;}
 function gridCellBounds(lines,value){let before=null,after=null;for(const p of lines){if(p<=value)before=p;if(p>value&&after===null)after=p;}return before!==null&&after!==null?{start:before,end:after}:null;}
+let gridTapCandidate=null;
+grid$('gridStage').style.touchAction='pan-x pan-y pinch-zoom';
 grid$('gridStage').addEventListener('pointerdown',e=>{
  if(!gridImage||e.target!==grid$('gridPreview'))return;
+ gridTapCandidate={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+grid$('gridStage').addEventListener('pointerup',e=>{
+ const c=gridTapCandidate;gridTapCandidate=null;
+ if(!c||e.pointerId!==c.id||Math.hypot(e.clientX-c.x,e.clientY-c.y)>9)return;
  const r=grid$('gridPreview').getBoundingClientRect(),x=(e.clientX-r.left)*gridImage.naturalWidth/r.width,y=(e.clientY-r.top)*gridImage.naturalHeight/r.height;
  const vertical=gridDetectLines('v'),horizontal=gridDetectLines('h'),xb=gridCellBounds(vertical,x);
  if(!xb){gridSetStatus('タップ位置の左右の罫線を検出できません。セルの内側をタップしてください。');return;}
- const p=gridActiveRect==='name'?'gridName':'gridDate';
- grid$(p+'X').value=xb.start;grid$(gridActiveRect==='name'?'gridNameW':'gridDayW').value=xb.end-xb.start;
  if(gridActiveRect==='name'){
   const yb=gridCellBounds(horizontal,y);if(!yb){gridSetStatus('タップ位置の上下の罫線を検出できません。セルの内側をタップしてください。');return;}
-  grid$('gridNameY').value=yb.start;grid$('gridNameH').value=yb.end-yb.start;
+  grid$('gridNameX').value=xb.start;grid$('gridNameW').value=xb.end-xb.start;grid$('gridNameY').value=yb.start;grid$('gridNameH').value=yb.end-yb.start;
+ }else{
+  grid$('gridDateX').value=xb.start;grid$('gridDayW').value=xb.end-xb.start;
  }
- gridSyncRects();gridSetStatus((gridActiveRect==='name'?'氏名セル':'日付セル')+'を罫線から自動指定しました。必要なら図形で微調整できます。');e.preventDefault();
+ gridSyncRects();gridSetStatus((gridActiveRect==='name'?'氏名セル':'日付セル')+'をタップ位置から指定しました。');
 });
-
+grid$('gridStage').addEventListener('pointercancel',()=>{gridTapCandidate=null;});
+grid$('gridStage').addEventListener('pointermove',e=>{if(gridTapCandidate&&e.pointerId===gridTapCandidate.id&&Math.hypot(e.clientX-gridTapCandidate.x,e.clientY-gridTapCandidate.y)>9)gridTapCandidate=null;});
 grid$('gridSnap').onclick=()=>{if(!gridImage){gridSetStatus('先に画像を選択してください。');return;}const vertical=gridDetectLines('v'),horizontal=gridDetectLines('h');if(vertical.length<2||horizontal.length<2){gridSetStatus('罫線を十分に検出できませんでした。');return;}for(const kind of ['name','date']){const p=kind==='name'?'gridName':'gridDate',x=+grid$(p+'X').value,y=+grid$('gridNameY').value,w=+grid$(kind==='name'?'gridNameW':'gridDayW').value,h=+grid$('gridNameH').value;grid$(p+'X').value=gridNearest(vertical,x);grid$(p+'W').value=Math.max(1,gridNearest(vertical,x+w)-gridNearest(vertical,x));if(kind==='name'){grid$('gridNameY').value=gridNearest(horizontal,y);grid$('gridNameH').value=Math.max(1,gridNearest(horizontal,y+h)-gridNearest(horizontal,y));}}gridSyncRects();gridSetStatus('氏名セルと日付セルを、それぞれ近くの縦横罫線に合わせました。');};
 function gridCellHasContent(ctx,x,y,w,h){const ix=Math.max(2,Math.floor(w*.12)),iy=Math.max(2,Math.floor(h*.16)),xx=x+ix,yy=y+iy,ww=Math.max(1,w-ix*2),hh=Math.max(1,h-iy*2),d=ctx.getImageData(xx,yy,ww,hh).data;let count=0;for(let i=0;i<d.length;i+=4)if(d[i]<238||d[i+1]<238||d[i+2]<238)count++;return count>=Math.max(3,ww*hh*.002);}
 function gridRenderDay(){const day=+grid$('gridDay').value,items=gridCells.filter(c=>c.day===day),box=grid$('gridStaffList');box.innerHTML='';for(const c of items){const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:10px;border:1px solid #dce2eb;border-radius:9px;padding:8px;';const nameCanvas=document.createElement('canvas');nameCanvas.width=c.nameW;nameCanvas.height=c.nameH;nameCanvas.style.cssText='max-width:30%;height:auto;border:1px solid #e2e5e9';nameCanvas.getContext('2d').drawImage(gridImage,c.nameX,c.nameY, c.nameW,c.nameH,0,0,c.nameW,c.nameH);const canvas=document.createElement('canvas');canvas.width=c.w;canvas.height=c.h;canvas.style.cssText='max-width:100%;height:auto;border:1px solid #e2e5e9';canvas.getContext('2d').drawImage(gridImage,c.x,c.y,c.w,c.h,0,0,c.w,c.h);row.append(nameCanvas,canvas);box.append(row);}grid$('gridDayStatus').textContent=day+'日・'+items.length+'人分（氏名セル・勤務セルを等間隔に切り出し）';}
