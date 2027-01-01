@@ -127,14 +127,21 @@ gridStage.addEventListener('pointerdown',e=>{
 });
 gridStage.addEventListener('pointermove',e=>{
  if(!gridDrag||e.pointerId!==gridDrag.pointerId)return;
- const d=gridDrag,dx=(e.clientX-d.px)*d.sx,dy=(e.clientY-d.py)*d.sy,v={x:d.x,y:d.y,w:d.w,h:d.h},kind=d.kind;
- if(!d.handle){v.x+=dx;if(kind==='name')v.y+=dy;}
- else if(kind==='name'){
-  if(d.handle.includes('w')){v.x+=dx;v.w-=dx;}if(d.handle.includes('e'))v.w+=dx;
-  if(d.handle.includes('n')){v.y+=dy;v.h-=dy;}if(d.handle.includes('s'))v.h+=dy;
+ const d=gridDrag,dx=(e.clientX-d.px)*d.sx,dy=(e.clientY-d.py)*d.sy,kind=d.kind;
+ const v={x:d.x,y:d.y,w:d.w,h:d.h};
+ if(kind==='date'){
+  // 日付範囲は横方向の移動量だけを採用し、縦方向の指ブレは完全に無視する。
+  if(!d.handle){v.x=d.x+dx;}
+  else if(d.handle.includes('w')){v.x=d.x+dx;v.w=d.w-dx;}
+  else if(d.handle.includes('e')){v.w=d.w+dx;}
+  v.y=+grid$('gridNameY').value;
+  v.h=+grid$('gridNameH').value;
  }else{
-  if(d.handle.includes('w')){v.x+=dx;v.w-=dx;}if(d.handle.includes('e'))v.w+=dx;
-  v.y=+grid$('gridNameY').value;v.h=+grid$('gridNameH').value;
+  if(!d.handle){v.x=d.x+dx;v.y=d.y+dy;}
+  else{
+   if(d.handle.includes('w')){v.x=d.x+dx;v.w=d.w-dx;}if(d.handle.includes('e'))v.w=d.w+dx;
+   if(d.handle.includes('n')){v.y=d.y+dy;v.h=d.h-dy;}if(d.handle.includes('s'))v.h=d.h+dy;
+  }
  }
  v.w=Math.max(2,v.w);v.h=Math.max(2,v.h);v.x=Math.max(0,Math.min(gridImage.naturalWidth-v.w,v.x));v.y=Math.max(0,Math.min(gridImage.naturalHeight-v.h,v.y));
  const p=kind==='name'?'gridName':'gridDate';grid$(p+'X').value=Math.round(v.x);grid$(p+'W').value=Math.round(v.w);
