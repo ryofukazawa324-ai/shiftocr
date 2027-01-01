@@ -150,19 +150,25 @@ grid$('gridStage').addEventListener('pointerdown',e=>{
  if(!gridImage||e.target!==grid$('gridPreview'))return;
  gridTapCandidate={id:e.pointerId,x:e.clientX,y:e.clientY};
 });
+let gridRangeAnchor=null;
 grid$('gridStage').addEventListener('pointerup',e=>{
  const c=gridTapCandidate;gridTapCandidate=null;
  if(!c||e.pointerId!==c.id||Math.hypot(e.clientX-c.x,e.clientY-c.y)>9)return;
  const r=grid$('gridPreview').getBoundingClientRect(),x=(e.clientX-r.left)*gridImage.naturalWidth/r.width,y=(e.clientY-r.top)*gridImage.naturalHeight/r.height;
  const vertical=gridDetectLines('v'),horizontal=gridDetectLines('h'),xb=gridCellBounds(vertical,x);
- if(!xb){gridSetStatus('タップ位置の左右の罫線を検出できません。セルの内側をタップしてください。');return;}
- if(gridActiveRect==='name'){
-  const yb=gridCellBounds(horizontal,y);if(!yb){gridSetStatus('タップ位置の上下の罫線を検出できません。セルの内側をタップしてください。');return;}
-  grid$('gridNameX').value=xb.start;grid$('gridNameW').value=xb.end-xb.start;grid$('gridNameY').value=yb.start;grid$('gridNameH').value=yb.end-yb.start;
- }else{
-  grid$('gridDateX').value=xb.start;grid$('gridDayW').value=xb.end-xb.start;
+ if(!xb){gridSetStatus('罫線を検出できません。セルの内側をタップしてください。');return;}
+ const kind=gridActiveRect;
+ const yb=kind==='name'?gridCellBounds(horizontal,y):{start:+grid$('gridNameY').value,end:+grid$('gridNameY').value+ +grid$('gridNameH').value};
+ if(!yb){gridSetStatus('上下の罫線を検出できません。セルの内側をタップしてください。');return;}
+ if(!gridRangeAnchor||gridRangeAnchor.kind!==kind){
+  gridRangeAnchor={kind,x:xb.start,y:yb.start};gridSetStatus('範囲の左上を指定しました。続けて範囲の右下のセルをタップしてください。');return;
  }
- gridSyncRects();gridSetStatus((gridActiveRect==='name'?'氏名セル':'日付セル')+'をタップ位置から指定しました。');
+ const a=gridRangeAnchor;gridRangeAnchor=null;
+ const left=Math.min(a.x,xb.start),top=kind==='name'?Math.min(a.y,yb.start):+grid$('gridNameY').value;
+ const right=Math.max(a.x,xb.end),bottom=kind==='name'?Math.max(a.y,yb.end):top+ +grid$('gridNameH').value;
+ if(kind==='name'){grid$('gridNameX').value=left;grid$('gridNameY').value=top;grid$('gridNameW').value=right-left;grid$('gridNameH').value=bottom-top;}
+ else{grid$('gridDateX').value=left;grid$('gridDayW').value=right-left;}
+ gridSyncRects();gridSetStatus((kind==='name'?'氏名':'日付')+'範囲を2点指定しました。');
 });
 grid$('gridStage').addEventListener('pointercancel',()=>{gridTapCandidate=null;});
 grid$('gridStage').addEventListener('pointermove',e=>{if(gridTapCandidate&&e.pointerId===gridTapCandidate.id&&Math.hypot(e.clientX-gridTapCandidate.x,e.clientY-gridTapCandidate.y)>9)gridTapCandidate=null;});
