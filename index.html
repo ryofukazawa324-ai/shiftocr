@@ -120,6 +120,7 @@ gridStage.addEventListener('pointerdown',e=>{
  if(!gridImage)return;
  const el=e.target.closest('.gridRect');if(!el||el.hidden)return;
  const kind=el.id==='gridNameRect'?'name':'date';if(kind!==gridActiveRect)return;
+ gridSetStatus('診断：'+(kind==='date'?'日付':'氏名')+'枠のタッチ開始を検出。');
  const r=grid$('gridPreview').getBoundingClientRect(),v=gridValues(kind),handle=e.target.closest('[data-handle]');
  gridDrag={kind,pointerId:e.pointerId,px:e.clientX,py:e.clientY,sx:gridImage.naturalWidth/r.width,sy:gridImage.naturalHeight/r.height,...v,handle:handle?.dataset.handle||''};
  try{gridStage.setPointerCapture(e.pointerId);}catch(_){}
@@ -128,6 +129,7 @@ gridStage.addEventListener('pointerdown',e=>{
 gridStage.addEventListener('pointermove',e=>{
  if(!gridDrag||e.pointerId!==gridDrag.pointerId)return;
  const d=gridDrag,dx=(e.clientX-d.px)*d.sx,dy=(e.clientY-d.py)*d.sy,kind=d.kind;
+ if(kind==='date')gridSetStatus('診断：日付枠の移動イベント受信。横移動 '+Math.round(dx)+'px。');
  const v={x:d.x,y:d.y,w:d.w,h:d.h};
  if(kind==='date'){
   // 日付範囲は横方向の移動量だけを採用し、縦方向の指ブレは完全に無視する。
