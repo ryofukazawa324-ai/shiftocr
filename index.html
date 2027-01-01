@@ -149,7 +149,7 @@ function gridDetectLines(axis){const c=document.createElement('canvas');c.width=
 function gridNearest(lines,value,maxDist=24){let best=value,dist=maxDist+1;for(const p of lines){const d=Math.abs(p-value);if(d<dist){dist=d;best=p;}}return best;}
 function gridCellBounds(lines,value){let before=null,after=null;for(const p of lines){if(p<=value)before=p;if(p>value&&after===null)after=p;}return before!==null&&after!==null?{start:before,end:after}:null;}
 let gridTapCandidate=null;
-grid$('gridStage').style.touchAction='pan-x pan-y pinch-zoom';
+grid$('gridStage').style.touchAction='none';
 grid$('gridStage').addEventListener('pointerdown',e=>{
  if(!gridImage||e.target!==grid$('gridPreview'))return;
  gridTapCandidate={id:e.pointerId,x:e.clientX,y:e.clientY};
