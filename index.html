@@ -146,7 +146,7 @@ gridStage.addEventListener('pointermove',e=>{
   }
  }
  v.w=Math.max(2,v.w);v.h=Math.max(2,v.h);v.x=Math.max(0,Math.min(gridImage.naturalWidth-v.w,v.x));v.y=Math.max(0,Math.min(gridImage.naturalHeight-v.h,v.y));
- const p=kind==='name'?'gridName':'gridDate';grid$(p+'X').value=Math.round(v.x);grid$(p+'W').value=Math.round(v.w);
+ const p=kind==='name'?'gridName':'gridDate';grid$(p+'X').value=Math.round(v.x);grid$(kind==='name'?'gridNameW':'gridDayW').value=Math.round(v.w);
  if(kind==='name'){grid$('gridNameY').value=Math.round(v.y);grid$('gridNameH').value=Math.round(v.h);}
  gridSyncRects();e.preventDefault();
 });
